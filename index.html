@@ -14,6 +14,9 @@
     .step { border: 1px solid #334155; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; background: #1e293b; cursor: pointer; user-select: none; }
     .step:hover { border-color: #64748b; }
     .step.done { border-color: #22c55e; background: #14532d; opacity: 0.92; }
+    .step.important { border-color: #f59e0b; background: #451a03; box-shadow: inset 3px 0 0 #f59e0b; }
+    .step.important:hover { border-color: #fbbf24; }
+    .important-badge { display: inline-block; margin-left: 6px; padding: 2px 6px; font-size: 11px; border-radius: 4px; background: #f59e0b; color: #14171c; vertical-align: middle; }
     .title { font-weight: bold; }
     .phrase { font-size: 13px; color: #cbd5e1; margin-top: 4px; }
     .progress-tag { font-size: 12px; color: #94a3b8; margin-top: 6px; }
@@ -46,8 +49,8 @@
 
     const STEPS = [
       { id: "opening", title: "1. Call Opening: Outbound", hint: "Hello, my name is [Your Name] with Caliber Collision.", keywords: ["hello", "my", "name", "is", "your", "with", "caliber", "collision", "outbound"] },
-      { id: "disclosure", title: "2. Recorded Line Disclosure", hint: "This call is being recorded AND TRANSCRIBED for training and quality assurance.", keywords: ["call", "recorded", "transcribed", "training", "quality", "assurance"] },
-      { id: "verification", title: "3. Customer Verification", hint: "Customer's name + Vehicle Yr/Make/Model + Insurance company", keywords: ["speaking", "claim", "vehicle", "make", "model", "insurance", "company", "verify"] },
+      { id: "disclosure", title: "2. Recorded Line Disclosure", important: true, hint: "This call is being recorded AND TRANSCRIBED for training and quality assurance.", keywords: ["call", "recorded", "transcribed", "training", "quality", "assurance"] },
+      { id: "verification", title: "3. Customer Verification", hint: "Customer's name ans last name + Vehicle Yr/Make/Model + Insurance company", keywords: ["speaking", "claim", "vehicle", "make", "model", "insurance", "company", "verify"] },
       { id: "empathy", title: "4. Empathy", hint: "Is everyone okay after the accident/incident?", keywords: ["everyone", "okay", "after", "accident", "incident", "hope", "alright", "everything"] },
       { id: "safety", title: "5. Vehicle Safety", hint: "Is the vehicle safe to drive? Confirm tow if marked non-drive.", keywords: ["vehicle", "safe", "drive", "confirm", "tow", "non-drive", "is"] },
       { id: "taillights", title: "6. Taillights Working", hint: "Are your taillights not working due to your loss?", keywords: ["taillights", "tail", "lights", "not", "working", "due", "loss", "are", "your", "properly"] },
@@ -174,11 +177,12 @@
       const foundWords = matchedByStep.get(s.id) || [];
       const threshold = getStepThreshold(s);
       const isPendingMove = isDone && !settled.has(s.id);
+      const isImportantPending = Boolean(s.important) && !isDone;
       const div = document.createElement("div");
-      div.className = "step" + (isDone ? " done" : "");
+      div.className = "step" + (isDone ? " done" : "") + (isImportantPending ? " important" : "");
       div.onclick = () => toggleStepManual(s.id);
       div.innerHTML = `
-        <div class="title">${isDone ? "✅" : "⬜"} ${s.title}${isPendingMove ? " · (se moverá en 5s)" : ""}</div>
+        <div class="title">${isDone ? "✅" : "⬜"} ${s.title}${s.important ? `<span class="important-badge">Clave</span>` : ""}${isPendingMove ? " · (se moverá en 7s)" : ""}</div>
         <div class="phrase">${s.hint}</div>
         <div class="progress-tag">Coincidencias: ${Math.min(foundWords.length, threshold)}/${threshold} palabras${foundWords.length ? ` (${foundWords.join(", ")})` : ""} · Clic para ${isDone ? "desmarcar" : "marcar y mover al final"}</div>
       `;
