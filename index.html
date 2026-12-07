@@ -2,9 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>Call Flow Auto-Check (18 Steps)</title>
+  <title>Call Flow Auto-Check (8 Flows)</title>
   <style>
     body { font-family: Arial, sans-serif; margin: 20px; background: #14171c; color: #f1f5f9; }
+    .top-bar { display: flex; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
+    .flow-select { padding: 9px 12px; border-radius: 6px; border: 1px solid #475569; background: #1e293b; color: #f8fafc; font-weight: bold; font-size: 13px; cursor: pointer; }
     .controls { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
     button { padding: 10px 14px; border: 0; border-radius: 6px; cursor: pointer; font-weight: bold; }
     #startBtn { background: #16a34a; color: #fff; }
@@ -26,7 +28,20 @@
   </style>
 </head>
 <body>
-  <h3>Call Flow Checklist — Outbound (18 Steps)</h3>
+  <div class="top-bar">
+    <h3 id="flowHeading" style="margin: 0;">Call Flow Checklist — Outbound Progressive Drop Off</h3>
+    <select id="flowSelector" class="flow-select" aria-label="Seleccionar Call Flow">
+      <option value="outbound_progressive_drop_off">1. Outbound Progressive Drop Off</option>
+      <option value="outbound_progressive_estimate">2. Outbound Progressive Estimate</option>
+      <option value="inbound_progressive_drop_off">3. Inbound Progressive Drop Off</option>
+      <option value="inbound_progressive_estimate">4. Inbound Progressive Estimate</option>
+      <option value="outbound_general_drop_off">5. Outbound General Drop Off</option>
+      <option value="outbound_general_estimate">6. Outbound General Estimate</option>
+      <option value="inbound_general_drop_off">7. Inbound General Drop Off</option>
+      <option value="inbound_general_estimate">8. Inbound General Estimate</option>
+    </select>
+  </div>
+
   <div class="controls">
     <button id="startBtn">Iniciar escucha (F8)</button>
     <button id="stopBtn">Detener (F9)</button>
@@ -47,31 +62,77 @@
     const REQUIRED_WORDS = 4;
     const MOVE_DELAY_MS = 7000;
 
-    const STEPS = [
-      { id: "opening", title: "1. Call Opening: Outbound", hint: "Hello, my name is [Your Name] with Caliber Collision.", keywords: ["hello", "my", "name", "is", "your", "with", "caliber", "collision", "outbound"] },
-      { id: "disclosure", title: "2. Recorded Line Disclosure", important: true, hint: "This call is being recorded AND TRANSCRIBED for training and quality assurance.", keywords: ["call", "recorded", "transcribed", "training", "quality", "assurance"] },
-      { id: "verification", title: "3. Customer Verification", hint: "Customer's NAME AND LAST NAME + Vehicle Yr/Make/Model + Insurance company", keywords: ["speaking", "claim", "vehicle", "make", "model", "insurance", "company", "verify"] },
-      { id: "empathy", title: "4. Empathy", hint: "Is everyone okay after the accident/incident?", keywords: ["everyone", "okay", "after", "accident", "incident", "hope", "alright", "everything"] },
-      { id: "safety", title: "5. Vehicle Safety", hint: "Is the vehicle safe to drive? Confirm tow if marked non-drive.", keywords: ["vehicle", "safe", "drive", "confirm", "tow", "non-drive", "is"] },
-      { id: "taillights", title: "6. Taillights Working", hint: "Are your taillights not working due to your loss?", keywords: ["taillights", "tail", "lights", "not", "working", "due", "loss", "are", "your", "properly"] },
-      { id: "damages", title: "7. Confirm All Damages", hint: "Where is the damage to the vehicle that you can see? Ask probing questions.", keywords: ["where", "damage", "vehicle", "can", "see", "probing", "questions", "repair"] },
-      { id: "state", title: "8. Verify State", hint: "Verify which state repairs are being handled in.", keywords: ["you", "state", "are", "of", "located"] },
-      { id: "rental", title: "9. Rental", hint: "Confirm if the customer will need a rental vehicle.", keywords: ["rental", "vehicle", "is","you"] },
-      { id: "scheduling", title: "10. Center Scheduling", hint: "Confirm appointment type, check shop calendar availability, and schedule.", keywords: ["confirm", "appointment", "type", "check", "shop", "calendar", "availability", "schedule", "available", "rescheduling", "time", "day"] },
-      { id: "dropoff", title: "11. Scheduled Drop Off or Estimate", hint: "I have scheduled you for a Drop off or Estimate on (day/time), with (Service Advisor Name) at Caliber (Center name and give address).", keywords: [ "schedule", "scheduled", "drop", "off", "estimate", "advisor", "center", "address"] },
-      { id: "adas", title: "12. Appointment: ADAS", hint: "Remind customer to bring in their vehicle with a full tank of gas and remove all personal belongings, including the trunk. For Electric Vehicles – Bring in their charging cord, key.", keywords: ["full", "tank", "gas", "remove", "personal", "belongings", "trunk", "charging", "cord", "key", "calibration", "electric"] },
-      { id: "payment", title: "13. Payment Options", hint: "If needed, we have a few easy ways to take care of your payment — debit or check is the simplest, credit card works too, and if you’d like more time, we offer financing with Affirm or Klarna so you can spread it out. You can apply for financing at the center if you would like.", keywords: ["payments", "debit", "check", "credit", "card", "financing", "affirm", "klarna"] },
-      { id: "contact", title: "14. Confirm Email and Cell Number", hint: "Confirm email address and cell number of the customer.", keywords: ["confirm", "email", "address", "cell", "number", "phone", "customer"] },
-      { id: "email_exp", title: "15. Email Expectations", hint: "You will be receiving an email with the subject, “Complete Before Your Appointment” that contains: A work authorization, your appointment details, the center address, and a link for directions.", keywords: ["work", "authorization", "details", "directions", "links"] },
-      { id: "why_caliber", title: "16. Why Caliber", hint: "Required phrase: Limited Lifetime Warranty.", keywords: ["required", "phrase", "limited", "lifetime", "warranty", "caliber", "use"] },
-      { id: "glass", title: "17. Glass Referral", hint: "Do you have any glass chips or cracks which are separate from the collision?", keywords: ["any", "glass", "chips", "cracks", "separate", "from", "collision"] },
-      { id: "assistance", title: "18. Further Assistance", hint: "Anything else I can help with? Thank for trusting/choosing Caliber.", keywords: ["anything", "else", "help", "trusting", "choosing"] }
+    const BASE_STEPS = [
+      { stepNum: 1, id: "opening", title: "1. Call Opening: Outbound", hint: "Hello, my name is [Your Name] with Caliber Collision.", keywords: ["hello", "my", "name", "is", "your", "with", "caliber", "collision", "outbound"] },
+      { stepNum: 2, id: "disclosure", title: "2. Recorded Line Disclosure", important: true, hint: "This call is being recorded AND TRANSCRIBED for training and quality assurance.", keywords: ["call", "recorded", "transcribed", "training", "quality", "assurance"] },
+      { stepNum: 3, id: "verification", title: "3. Customer Verification", hint: "Customer's NAME AND LAST NAME + Vehicle Yr/Make/Model + Insurance company", keywords: ["speaking", "claim", "vehicle", "make", "model", "insurance", "company", "verify"] },
+      { stepNum: 4, id: "empathy", title: "4. Empathy", hint: "Is everyone okay after the accident/incident?", keywords: ["everyone", "okay", "after", "accident", "incident", "hope", "alright", "everything"] },
+      { stepNum: 5, id: "safety", title: "5. Vehicle Safety", hint: "Is the vehicle safe to drive? Confirm tow if marked non-drive.", keywords: ["vehicle", "safe", "drive", "confirm", "tow", "non-drive", "is"] },
+      { stepNum: 6, id: "taillights", title: "6. Taillights Working", hint: "Are your taillights not working due to your loss?", keywords: ["taillights", "tail", "lights", "not", "working", "due", "loss", "are", "your", "properly"] },
+      { stepNum: 7, id: "damages", title: "7. Confirm All Damages", hint: "Where is the damage to the vehicle that you can see? Ask probing questions.", keywords: ["where", "damage", "vehicle", "can", "see", "probing", "questions", "repair"] },
+      { stepNum: 8, id: "state", title: "8. Verify State", hint: "Verify which state repairs are being handled in.", keywords: ["you", "state", "are", "of", "located"] },
+      { stepNum: 9, id: "rental", title: "9. Rental", hint: "Confirm if the customer will need a rental vehicle.", keywords: ["rental", "vehicle", "is", "you"] },
+      { stepNum: 10, id: "scheduling", title: "10. Center Scheduling", hint: "Confirm appointment type, check shop calendar availability, and schedule.", keywords: ["confirm", "appointment", "type", "check", "shop", "calendar", "availability", "schedule", "available", "rescheduling", "time", "day"] },
+      { stepNum: 11, id: "dropoff", title: "11. Scheduled Drop Off or Estimate", hint: "I have scheduled you for a Drop off or Estimate on (day/time), with (Service Advisor Name) at Caliber (Center name and give address).", keywords: ["schedule", "scheduled", "drop", "off", "estimate", "advisor", "center", "address"] },
+      { stepNum: 12, id: "adas", title: "12. Appointment: ADAS", hint: "Remind customer to bring in their vehicle with a full tank of gas and remove all personal belongings, including the trunk. For Electric Vehicles – Bring in their charging cord, key.", keywords: ["full", "tank", "gas", "remove", "personal", "belongings", "trunk", "charging", "cord", "key", "calibration", "electric"] },
+      { stepNum: 13, id: "payment", title: "13. Payment Options", hint: "If needed, we have a few easy ways to take care of your payment — debit or check is the simplest, credit card works too, and if you’d like more time, we offer financing with Affirm or Klarna so you can spread it out. You can apply for financing at the center if you would like.", keywords: ["payments", "debit", "check", "credit", "card", "financing", "affirm", "klarna"] },
+      { stepNum: 14, id: "contact", title: "14. Confirm Email and Cell Number", hint: "Confirm email address and cell number of the customer.", keywords: ["confirm", "email", "address", "cell", "number", "phone", "customer"] },
+      { stepNum: 15, id: "email_exp", title: "15. Email Expectations", hint: "You will be receiving an email with the subject, “Complete Before Your Appointment” that contains: A work authorization, your appointment details, the center address, and a link for directions.", keywords: ["work", "authorization", "details", "directions", "links"] },
+      { stepNum: 16, id: "why_caliber", title: "16. Why Caliber", hint: "Required phrase: Limited Lifetime Warranty.", keywords: ["required", "phrase", "limited", "lifetime", "warranty", "caliber", "use"] },
+      { stepNum: 17, id: "glass", title: "17. Glass Referral", hint: "Do you have any glass chips or cracks which are separate from the collision?", keywords: ["any", "glass", "chips", "cracks", "separate", "from", "collision"] },
+      { stepNum: 18, id: "assistance", title: "18. Further Assistance", hint: "Anything else I can help with? Thank for trusting/choosing Caliber.", keywords: ["anything", "else", "help", "trusting", "choosing"] }
     ];
+
+    function buildFlowSteps(excludedStepNums) {
+      const excluded = new Set(excludedStepNums);
+      return BASE_STEPS.filter((s) => !excluded.has(s.stepNum));
+    }
+
+    const FLOWS = {
+      outbound_progressive_drop_off: {
+        label: "Outbound Progressive Drop Off",
+        steps: buildFlowSteps([])
+      },
+      outbound_progressive_estimate: {
+        label: "Outbound Progressive Estimate",
+        steps: buildFlowSteps([9, 12])
+      },
+      inbound_progressive_drop_off: {
+        label: "Inbound Progressive Drop Off",
+        steps: buildFlowSteps([2])
+      },
+      inbound_progressive_estimate: {
+        label: "Inbound Progressive Estimate",
+        steps: buildFlowSteps([2, 9, 12])
+      },
+      outbound_general_drop_off: {
+        label: "Outbound General Drop Off",
+        steps: buildFlowSteps([6])
+      },
+      outbound_general_estimate: {
+        label: "Outbound General Estimate",
+        steps: buildFlowSteps([6, 9, 12])
+      },
+      inbound_general_drop_off: {
+        label: "Inbound General Drop Off",
+        steps: buildFlowSteps([2, 6])
+      },
+      inbound_general_estimate: {
+        label: "Inbound General Estimate",
+        steps: buildFlowSteps([2, 6, 9, 12])
+      }
+    };
+
+    let currentFlowKey = "outbound_progressive_drop_off";
+    let activeSteps = FLOWS[currentFlowKey].steps;
 
     const completed = new Set();
     const settled = new Set();
     const moveTimers = new Map();
     const matchedByStep = new Map();
+
+    const flowHeading = document.getElementById("flowHeading");
+    const flowSelector = document.getElementById("flowSelector");
     const stepsContainer = document.getElementById("stepsList");
     const finalTextEl = document.getElementById("finalText");
     const interimTextEl = document.getElementById("interimText");
@@ -119,7 +180,12 @@
     }
 
     function updateCounter() {
-      doneCounter.textContent = `Completados: ${completed.size} / ${STEPS.length}`;
+      doneCounter.textContent = `Completados: ${completed.size} / ${activeSteps.length}`;
+    }
+
+    function clearAllMoveTimers() {
+      moveTimers.forEach((timer) => clearTimeout(timer));
+      moveTimers.clear();
     }
 
     function clearMoveTimer(id) {
@@ -166,7 +232,7 @@
     }
 
     function completeCurrentStep() {
-      const currentStep = STEPS.find((s) => !completed.has(s.id));
+      const currentStep = activeSteps.find((s) => !completed.has(s.id));
       if (currentStep) {
         markStepCompleted(currentStep.id);
         renderSteps();
@@ -193,8 +259,8 @@
       stepsContainer.innerHTML = "";
       updateCounter();
 
-      const upperSteps = STEPS.filter((s) => !settled.has(s.id));
-      const doneSteps = STEPS.filter((s) => settled.has(s.id));
+      const upperSteps = activeSteps.filter((s) => !settled.has(s.id));
+      const doneSteps = activeSteps.filter((s) => settled.has(s.id));
 
       upperSteps.forEach((s) => {
         stepsContainer.appendChild(createStepCard(s, completed.has(s.id)));
@@ -212,11 +278,39 @@
       }
     }
 
+    function resetFlowState({ keepTranscript = false } = {}) {
+      clearAllMoveTimers();
+      completed.clear();
+      settled.clear();
+      matchedByStep.clear();
+      if (!keepTranscript) {
+        accumulatedTranscript = "";
+        finalTextEl.textContent = "";
+        interimTextEl.textContent = "";
+      }
+      renderSteps();
+      if (keepTranscript && accumulatedTranscript) {
+        checkText(accumulatedTranscript);
+      }
+    }
+
+    function switchFlow(flowKey) {
+      if (!FLOWS[flowKey]) return;
+      currentFlowKey = flowKey;
+      activeSteps = FLOWS[flowKey].steps;
+      flowHeading.textContent = `Call Flow Checklist — ${FLOWS[flowKey].label}`;
+      resetFlowState({ keepTranscript: true });
+    }
+
+    flowSelector.addEventListener("change", (event) => {
+      switchFlow(event.target.value);
+    });
+
     function checkText(text) {
       const clean = text.toLowerCase();
       let changed = false;
 
-      STEPS.forEach((s) => {
+      activeSteps.forEach((s) => {
         const foundWords = evaluateStepMatches(s, clean);
         const prevWords = matchedByStep.get(s.id) || [];
         const threshold = getStepThreshold(s);
@@ -353,15 +447,7 @@
     };
 
     document.getElementById("resetBtn").onclick = () => {
-      moveTimers.forEach((timer) => clearTimeout(timer));
-      moveTimers.clear();
-      completed.clear();
-      settled.clear();
-      matchedByStep.clear();
-      accumulatedTranscript = "";
-      finalTextEl.textContent = "";
-      interimTextEl.textContent = "";
-      renderSteps();
+      resetFlowState({ keepTranscript: false });
     };
 
     document.addEventListener("keydown", (event) => {
