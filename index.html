@@ -6,7 +6,10 @@
   <style>
     body { font-family: Arial, sans-serif; margin: 20px; background: #14171c; color: #f1f5f9; }
     .top-bar { display: flex; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
-    .flow-select { padding: 9px 12px; border-radius: 6px; border: 1px solid #475569; background: #1e293b; color: #f8fafc; font-weight: bold; font-size: 13px; cursor: pointer; }
+    .selectors-row { display: flex; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
+    .selector-group { display: flex; align-items: center; gap: 6px; background: #1e293b; border: 1px solid #334155; padding: 6px 10px; border-radius: 6px; }
+    .selector-group label { font-size: 12px; font-weight: bold; color: #94a3b8; }
+    .flow-select { padding: 6px 10px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; font-weight: bold; font-size: 13px; cursor: pointer; }
     .dir-badge { font-size: 11px; font-weight: bold; padding: 4px 8px; border-radius: 999px; letter-spacing: 0.04em; text-transform: uppercase; }
     .dir-badge.outbound { background: #1d4ed8; color: #dbeafe; border: 1px solid #3b82f6; }
     .dir-badge.inbound { background: #6d28d9; color: #ede9fe; border: 1px solid #8b5cf6; }
@@ -34,20 +37,32 @@
   <div class="top-bar">
     <span id="directionBadge" class="dir-badge outbound">Outbound</span>
     <h3 id="flowHeading" style="margin: 0;">Call Flow Checklist — Outbound Progressive Drop Off</h3>
-    <select id="flowSelector" class="flow-select" aria-label="Seleccionar Call Flow">
-      <optgroup label="── Outbound ──">
-        <option value="outbound_progressive_drop_off">1. Outbound Progressive Drop Off</option>
-        <option value="outbound_progressive_estimate">2. Outbound Progressive Estimate</option>
-        <option value="outbound_general_drop_off">5. Outbound General Drop Off</option>
-        <option value="outbound_general_estimate">6. Outbound General Estimate</option>
-      </optgroup>
-      <optgroup label="── Inbound ──">
-        <option value="inbound_progressive_drop_off">3. Inbound Progressive Drop Off</option>
-        <option value="inbound_progressive_estimate">4. Inbound Progressive Estimate</option>
-        <option value="inbound_general_drop_off">7. Inbound General Drop Off</option>
-        <option value="inbound_general_estimate">8. Inbound General Estimate</option>
-      </optgroup>
-    </select>
+  </div>
+
+  <div class="selectors-row">
+    <div class="selector-group">
+      <label for="dirSelect">Llamada:</label>
+      <select id="dirSelect" class="flow-select">
+        <option value="outbound">Outbound</option>
+        <option value="inbound">Inbound</option>
+      </select>
+    </div>
+
+    <div class="selector-group">
+      <label for="carrierSelect">Tipo:</label>
+      <select id="carrierSelect" class="flow-select">
+        <option value="progressive">Progressive</option>
+        <option value="general">General</option>
+      </select>
+    </div>
+
+    <div class="selector-group">
+      <label for="apptSelect">Cita:</label>
+      <select id="apptSelect" class="flow-select">
+        <option value="dropoff">Drop Off</option>
+        <option value="estimate">Estimate</option>
+      </select>
+    </div>
   </div>
 
   <div class="controls">
@@ -103,7 +118,7 @@
     }
 
     const FLOWS = {
-      outbound_progressive_drop_off: {
+      outbound_progressive_dropoff: {
         direction: "outbound",
         label: "Outbound Progressive Drop Off",
         steps: buildFlowSteps([])
@@ -113,7 +128,7 @@
         label: "Outbound Progressive Estimate",
         steps: buildFlowSteps([9, 12])
       },
-      outbound_general_drop_off: {
+      outbound_general_dropoff: {
         direction: "outbound",
         label: "Outbound General Drop Off",
         steps: buildFlowSteps([6])
@@ -123,7 +138,7 @@
         label: "Outbound General Estimate",
         steps: buildFlowSteps([6, 9, 12])
       },
-      inbound_progressive_drop_off: {
+      inbound_progressive_dropoff: {
         direction: "inbound",
         label: "Inbound Progressive Drop Off",
         steps: buildFlowSteps([2])
@@ -133,7 +148,7 @@
         label: "Inbound Progressive Estimate",
         steps: buildFlowSteps([2, 9, 12])
       },
-      inbound_general_drop_off: {
+      inbound_general_dropoff: {
         direction: "inbound",
         label: "Inbound General Drop Off",
         steps: buildFlowSteps([2, 6])
@@ -145,7 +160,11 @@
       }
     };
 
-    let currentFlowKey = "outbound_progressive_drop_off";
+    const dirSelect = document.getElementById("dirSelect");
+    const carrierSelect = document.getElementById("carrierSelect");
+    const apptSelect = document.getElementById("apptSelect");
+
+    let currentFlowKey = "outbound_progressive_dropoff";
     let activeSteps = FLOWS[currentFlowKey].steps;
 
     const completed = new Set();
@@ -155,7 +174,6 @@
 
     const directionBadge = document.getElementById("directionBadge");
     const flowHeading = document.getElementById("flowHeading");
-    const flowSelector = document.getElementById("flowSelector");
     const stepsContainer = document.getElementById("stepsList");
     const finalTextEl = document.getElementById("finalText");
     const interimTextEl = document.getElementById("interimText");
@@ -323,7 +341,8 @@
       directionBadge.className = "dir-badge " + (isInbound ? "inbound" : "outbound");
     }
 
-    function switchFlow(flowKey) {
+    function syncFlowFromSelectors() {
+      const flowKey = `${dirSelect.value}_${carrierSelect.value}_${apptSelect.value}`;
       const flow = FLOWS[flowKey];
       if (!flow) return;
       currentFlowKey = flowKey;
@@ -333,9 +352,9 @@
       resetFlowState({ keepTranscript: true });
     }
 
-    flowSelector.addEventListener("change", (event) => {
-      switchFlow(event.target.value);
-    });
+    dirSelect.addEventListener("change", syncFlowFromSelectors);
+    carrierSelect.addEventListener("change", syncFlowFromSelectors);
+    apptSelect.addEventListener("change", syncFlowFromSelectors);
 
     function checkText(text) {
       const clean = text.toLowerCase();
