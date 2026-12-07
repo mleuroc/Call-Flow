@@ -42,7 +42,7 @@
 
   <script>
     const REQUIRED_WORDS = 4;
-    const MOVE_DELAY_MS = 5000;
+    const MOVE_DELAY_MS = 7000;
 
     const STEPS = [
       { id: "opening", title: "1. Call Opening: Outbound", hint: "Hello, my name is [Your Name] with Caliber Collision.", keywords: ["hello", "my", "name", "is", "your", "with", "caliber", "collision", "outbound"] },
@@ -53,7 +53,7 @@
       { id: "taillights", title: "6. Taillights Working", hint: "Are your taillights not working due to your loss?", keywords: ["taillights", "tail", "lights", "not", "working", "due", "loss", "are", "your", "properly"] },
       { id: "damages", title: "7. Confirm All Damages", hint: "Where is the damage to the vehicle that you can see? Ask probing questions.", keywords: ["where", "damage", "vehicle", "can", "see", "probing", "questions", "repair"] },
       { id: "state", title: "8. Verify State", hint: "Verify which state repairs are being handled in.", keywords: ["you", "state", "are", "of", "located"] },
-      { id: "rental", title: "9. Rental", hint: "Confirm if the customer will need a rental vehicle.", keywords: ["confirm", "customer", "will", "need", "rental", "vehicle", "do", "you"] },
+      { id: "rental", title: "9. Rental", hint: "Confirm if the customer will need a rental vehicle.", keywords: ["will", "need", "rental", "vehicle", "do", "like"] },
       { id: "scheduling", title: "10. Center Scheduling", hint: "Confirm appointment type, check shop calendar availability, and schedule.", keywords: ["confirm", "appointment", "type", "check", "shop", "calendar", "availability", "schedule", "available", "rescheduling", "time", "day"] },
       { id: "dropoff", title: "11. Scheduled Drop Off or Estimate", hint: "I have scheduled you for a Drop off or Estimate on (day/time), with (Service Advisor Name) at Caliber (Center name and give address).", keywords: ["have", "scheduled", "drop", "off", "estimate", "advisor", "center", "address"] },
       { id: "adas", title: "12. Appointment: ADAS", hint: "Remind customer to bring in their vehicle with a full tank of gas and remove all personal belongings, including the trunk. For Electric Vehicles – Bring in their charging cord, key.", keywords: ["full", "tank", "gas", "remove", "personal", "belongings", "trunk", "charging", "cord", "key", "calibration", "electric"] },
@@ -62,7 +62,7 @@
       { id: "email_exp", title: "15. Email Expectations", hint: "You will be receiving an email with the subject, “Complete Before Your Appointment” that contains: A work authorization, your appointment details, the center address, and a link for directions.", keywords: ["work", "authorization", "details", "directions", "links"] },
       { id: "why_caliber", title: "16. Why Caliber", hint: "Required phrase: Limited Lifetime Warranty.", keywords: ["required", "phrase", "limited", "lifetime", "warranty", "caliber", "use"] },
       { id: "glass", title: "17. Glass Referral", hint: "Do you have any glass chips or cracks which are separate from the collision?", keywords: ["any", "glass", "chips", "cracks", "separate", "from", "collision"] },
-      { id: "assistance", title: "18. Further Assistance", hint: "Anything else I can help with? Thank for trusting/choosing Caliber.", keywords: ["anything", "else", "help", "with", "thank", "trusting", "choosing"] }
+      { id: "assistance", title: "18. Further Assistance", hint: "Anything else I can help with? Thank for trusting/choosing Caliber.", keywords: ["anything", "else", "help", "thank", "trusting", "choosing"] }
     ];
 
     const completed = new Set();
