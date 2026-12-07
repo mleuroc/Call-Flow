@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Call Flow Auto-Check (18 Steps)</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; background: #14171c; color: #f1f5f9; }
+    .controls { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
+    button { padding: 10px 14px; border: 0; border-radius: 6px; cursor: pointer; font-weight: bold; }
+    #startBtn { background: #16a34a; color: #fff; }
+    #stopBtn { background: #dc2626; color: #fff; }
+    #resetBtn { background: #334155; color: #fff; }
+    #statusBadge, #doneCounter { font-size: 13px; padding: 6px 10px; border-radius: 6px; background: #1e293b; border: 1px solid #334155; color: #cbd5e1; }
+    .step { border: 1px solid #334155; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; background: #1e293b; cursor: pointer; user-select: none; }
+    .step:hover { border-color: #64748b; }
+    .step.done { border-color: #22c55e; background: #14532d; opacity: 0.92; }
+    .title { font-weight: bold; }
+    .phrase { font-size: 13px; color: #cbd5e1; margin-top: 4px; }
+    .progress-tag { font-size: 12px; color: #94a3b8; margin-top: 6px; }
+    .section-divider { font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; margin: 14px 0 8px; }
+    #transcriptBox { margin-top: 14px; padding: 10px; border-radius: 6px; background: #0f172a; border: 1px solid #334155; font-size: 13px; min-height: 50px; }
+    .interim { color: #94a3b8; font-style: italic; }
+  </style>
+</head>
+<body>
+  <h3>Call Flow Checklist — Outbound (18 Steps)</h3>
+  <div class="controls">
+    <button id="startBtn">Iniciar escucha (F8)</button>
+    <button id="stopBtn">Detener (F9)</button>
+    <button id="resetBtn">Reiniciar</button>
+    <span id="statusBadge">Estado: Inactivo</span>
+    <span id="doneCounter">Completados: 0 / 18</span>
+  </div>
+
+  <div id="stepsList"></div>
+
+  <div id="transcriptBox">
+    <strong>Escuchando / Texto detectado:</strong>
+    <span id="finalText"></span>
+    <span id="interimText" class="interim"></span>
+  </div>
+
+  <script>
+    const REQUIRED_WORDS = 4;
+
+    const STEPS = [
+      { id: "opening", title: "1. Call Opening: Outbound", hint: "Hello, my name is [Your Name] with Caliber Collision.", keywords: ["hello", "my", "name", "is", "your", "with", "caliber", "collision", "outbound"] },
+      { id: "disclosure", title: "2. Recorded Line Disclosure", hint: "This call is being recorded AND TRANSCRIBED for training and quality assurance.", keywords: ["call", "recorded", "transcribed", "training", "quality", "assurance"] },
+      { id: "verification", title: "3. Customer Verification", hint: "Customer's name + Vehicle Yr/Make/Model + Insurance company", keywords: ["speaking", "claim", "vehicle", "make", "model", "insurance", "company", "verify"] },
+      { id: "empathy", title: "4. Empathy", hint: "Is everyone okay after the accident/incident?", keywords: ["everyone", "okay", "after", "accident", "incident", "hope", "alright", "everything"] },
+      { id: "safety", title: "5. Vehicle Safety", hint: "Is the vehicle safe to drive? Confirm tow if marked non-drive.", keywords: ["vehicle", "safe", "drive", "confirm", "tow", "non-drive", "is"] },
+      { id: "taillights", title: "6. Taillights Working", hint: "Are your taillights not working due to your loss?", keywords: ["taillights", "tail", "lights", "not", "working", "due", "loss", "are", "your", "properly"] },
+      { id: "damages", title: "7. Confirm All Damages", hint: "Where is the damage to the vehicle that you can see? Ask probing questions.", keywords: ["where", "damage", "vehicle", "can", "see", "probing", "questions", "repair"] },
+      { id: "state", title: "8. Verify State", hint: "Verify which state repairs are being handled in.", keywords: ["you", "state", "are", "of", "located"] },
+      { id: "rental", title: "9. Rental", hint: "Confirm if the customer will need a rental vehicle.", keywords: ["confirm", "customer", "will", "need", "rental", "vehicle", "do", "you"] },
+      { id: "scheduling", title: "10. Center Scheduling", hint: "Confirm appointment type, check shop calendar availability, and schedule.", keywords: ["confirm", "appointment", "type", "check", "shop", "calendar", "availability", "schedule", "available", "rescheduling", "time", "day"] },
+      { id: "dropoff", title: "11. Scheduled Drop Off or Estimate", hint: "I have scheduled you for a Drop off or Estimate on (day/time), with (Service Advisor Name) at Caliber (Center name and give address).", keywords: ["have","scheduled", "drop", "off", "estimate", "advisor", "center", "address"] },
+      { id: "adas", title: "12. Appointment: ADAS", hint: "Remind customer to bring in their vehicle with a full tank of gas and remove all personal belongings, including the trunk. For Electric Vehicles – Bring in their charging cord, key.", keywords: ["full", "tank", "gas", "remove", "personal", "belongings", "trunk", "charging", "cord", "key", "calibration", "electric"] },
+      { id: "payment", title: "13. Payment Options", hint: "If needed, we have a few easy ways to take care of your payment — debit or check is the simplest, credit card works too, and if you’d like more time, we offer financing with Affirm or Klarna so you can spread it out. You can apply for financing at the center if you would like.", keywords: ["payment", "debit", "check", "credit", "card", "financing", "affirm", "klarna"] },
+      { id: "contact", title: "14. Confirm Email and Cell Number", hint: "Confirm email address and cell number of the customer.", keywords: ["confirm", "email", "address", "cell", "number", "phone", "customer"] },
+      { id: "email_exp", title: "15. Email Expectations", hint: "You will be receiving an email with the subject, “Complete Before Your Appointment” that contains: A work authorization, your appointment details, the center address, and a link for directions.", keywords: ["work", "authorization", "details", "directions", "links"] },
+      { id: "why_caliber", title: "16. Why Caliber", hint: "Required phrase: Limited Lifetime Warranty.", keywords: ["required", "phrase", "limited", "lifetime", "warranty", "caliber", "use"] },
+      { id: "glass", title: "17. Glass Referral", hint: "Do you have any glass chips or cracks which are separate from the collision?", keywords: ["any", "glass", "chips", "cracks", "separate", "from", "collision"] },
+      { id: "assistance", title: "18. Further Assistance", hint: "Anything else I can help with? Thank for trusting/choosing Caliber.", keywords: ["anything", "else", "help", "with", "thank", "trusting", "choosing",] }
+    ];
+
+    const completed = new Set();
+    const matchedByStep = new Map();
+    const stepsContainer = document.getElementById("stepsList");
+    const finalTextEl = document.getElementById("finalText");
+    const interimTextEl = document.getElementById("interimText");
+    const statusBadge = document.getElementById("statusBadge");
+    const doneCounter = document.getElementById("doneCounter");
+
+    let accumulatedTranscript = "";
+
+    function escapeRegex(str) {
+      return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    }
+
+    function normalizeWordPool(keywords) {
+      const words = new Set();
+      keywords.forEach((entry) => {
+        entry
+          .toLowerCase()
+          .split(/[^a-z0-9]+/g)
+          .map((w) => w.trim())
+          .filter((w) => w.length >= 2)
+          .forEach((w) => words.add(w));
+      });
+      return Array.from(words);
+    }
+
+    function getStepThreshold(step) {
+      const pool = normalizeWordPool(step.keywords);
+      return Math.min(REQUIRED_WORDS, pool.length);
+    }
+
+    function evaluateStepMatches(step, cleanText) {
+      const pool = normalizeWordPool(step.keywords);
+      const found = [];
+      pool.forEach((word) => {
+        const regex = new RegExp(`\\b${escapeRegex(word)}\\b`, "i");
+        if (regex.test(cleanText)) {
+          found.push(word);
+        }
+      });
+      return found;
+    }
+
+    function setStatus(text) {
+      statusBadge.textContent = "Estado: " + text;
+    }
+
+    function updateCounter() {
+      doneCounter.textContent = `Completados: ${completed.size} / ${STEPS.length}`;
+    }
+
+    function toggleStepManual(id) {
+      if (completed.has(id)) {
+        completed.delete(id);
+      } else {
+        completed.add(id);
+      }
+      renderSteps();
+    }
+
+    function completeCurrentStep() {
+      const currentStep = STEPS.find((s) => !completed.has(s.id));
+      if (currentStep) {
+        completed.add(currentStep.id);
+        renderSteps();
+      }
+    }
+
+    function createStepCard(s, isDone) {
+      const foundWords = matchedByStep.get(s.id) || [];
+      const threshold = getStepThreshold(s);
+      const div = document.createElement("div");
+      div.className = "step" + (isDone ? " done" : "");
+      div.onclick = () => toggleStepManual(s.id);
+      div.innerHTML = `
+        <div class="title">${isDone ? "✅" : "⬜"} ${s.title}</div>
+        <div class="phrase">${s.hint}</div>
+        <div class="progress-tag">Coincidencias: ${Math.min(foundWords.length, threshold)}/${threshold} palabras${foundWords.length ? ` (${foundWords.join(", ")})` : ""} · Clic para ${isDone ? "desmarcar" : "marcar y mover al final"}</div>
+      `;
+      return div;
+    }
+
+    function renderSteps() {
+      stepsContainer.innerHTML = "";
+      updateCounter();
+
+      const pendingSteps = STEPS.filter((s) => !completed.has(s.id));
+      const doneSteps = STEPS.filter((s) => completed.has(s.id));
+
+      pendingSteps.forEach((s) => {
+        stepsContainer.appendChild(createStepCard(s, false));
+      });
+
+      if (doneSteps.length > 0) {
+        const divider = document.createElement("div");
+        divider.className = "section-divider";
+        divider.textContent = `Completados (${doneSteps.length})`;
+        stepsContainer.appendChild(divider);
+
+        doneSteps.forEach((s) => {
+          stepsContainer.appendChild(createStepCard(s, true));
+        });
+      }
+    }
+
+    function checkText(text) {
+      const clean = text.toLowerCase();
+      let changed = false;
+
+      STEPS.forEach((s) => {
+        const foundWords = evaluateStepMatches(s, clean);
+        const prevWords = matchedByStep.get(s.id) || [];
+        const threshold = getStepThreshold(s);
+
+        if (foundWords.length !== prevWords.length) {
+          matchedByStep.set(s.id, foundWords);
+          changed = true;
+        }
+
+        if (!completed.has(s.id) && foundWords.length >= threshold) {
+          completed.add(s.id);
+          changed = true;
+        }
+      });
+
+      if (changed) renderSteps();
+    }
+
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+    let listening = false;
+    let isRecognizing = false;
+    let permissionBlocked = false;
+    let restartAttempts = 0;
+    const MAX_RESTART_ATTEMPTS = 8;
+    let restartTimer = null;
+
+    function clearRestartTimer() {
+      if (restartTimer) {
+        clearTimeout(restartTimer);
+        restartTimer = null;
+      }
+    }
+
+    function safeStart() {
+      if (!recognition || isRecognizing || permissionBlocked) return;
+      clearRestartTimer();
+      try {
+        listening = true;
+        recognition.start();
+      } catch (e) {
+        // Evita fallos si ya se está iniciando
+      }
+    }
+
+    if (!SpeechRec) {
+      finalTextEl.textContent = "Tu navegador no soporta SpeechRecognition. Usa Chrome o Edge.";
+      setStatus("No soportado");
+    } else {
+      recognition = new SpeechRec();
+      recognition.lang = "en-US";
+      recognition.continuous = true;
+      recognition.interimResults = true;
+
+      recognition.onstart = () => {
+        isRecognizing = true;
+        restartAttempts = 0;
+        setStatus("Escuchando");
+      };
+
+      recognition.onresult = (event) => {
+        let interim = "";
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const piece = event.results[i][0].transcript;
+          if (event.results[i].isFinal) {
+            accumulatedTranscript += piece + " ";
+          } else {
+            interim += piece;
+          }
+        }
+        finalTextEl.textContent = accumulatedTranscript;
+        interimTextEl.textContent = interim;
+        checkText(accumulatedTranscript + " " + interim);
+      };
+
+      recognition.onerror = (event) => {
+        isRecognizing = false;
+        if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+          listening = false;
+          permissionBlocked = true;
+          clearRestartTimer();
+          setStatus("Permiso denegado o bloqueado (pulsa Iniciar escucha o usa Espacio)");
+        } else if (event.error === "network") {
+          setStatus("Error de red en reconocimiento");
+        } else if (event.error !== "no-speech" && event.error !== "aborted") {
+          setStatus("Aviso: " + event.error);
+        } else if (listening) {
+          setStatus("Pausado (reiniciando...)");
+        } else {
+          setStatus("Pausado");
+        }
+      };
+
+      recognition.onend = () => {
+        isRecognizing = false;
+        interimTextEl.textContent = "";
+
+        if (!listening || permissionBlocked) {
+          setStatus(permissionBlocked ? "Detenido por permiso" : "Detenido");
+          return;
+        }
+
+        if (restartAttempts < MAX_RESTART_ATTEMPTS) {
+          restartAttempts += 1;
+          setStatus(`Pausado — reiniciando (${restartAttempts}/${MAX_RESTART_ATTEMPTS})...`);
+          clearRestartTimer();
+          restartTimer = setTimeout(() => {
+            if (listening && !isRecognizing && !permissionBlocked) {
+              safeStart();
+            }
+          }, 400);
+        } else {
+          listening = false;
+          setStatus("Pausado (pulsa Iniciar escucha o F8)");
+        }
+      };
+    }
+
+    document.getElementById("startBtn").onclick = () => {
+      if (!recognition) return;
+      permissionBlocked = false;
+      restartAttempts = 0;
+      safeStart();
+    };
+
+    document.getElementById("stopBtn").onclick = () => {
+      listening = false;
+      clearRestartTimer();
+      interimTextEl.textContent = "";
+      if (recognition && isRecognizing) {
+        recognition.stop();
+      }
+      setStatus("Detenido");
+    };
+
+    document.getElementById("resetBtn").onclick = () => {
+      completed.clear();
+      matchedByStep.clear();
+      accumulatedTranscript = "";
+      finalTextEl.textContent = "";
+      interimTextEl.textContent = "";
+      renderSteps();
+    };
+
+    document.addEventListener("keydown", (event) => {
+      const tag = document.activeElement && document.activeElement.tagName;
+      const isTypingField = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+
+      if (event.code === "Space" && !isTypingField) {
+        event.preventDefault();
+        completeCurrentStep();
+      } else if (event.key === "F8") {
+        event.preventDefault();
+        if (!recognition) return;
+        permissionBlocked = false;
+        restartAttempts = 0;
+        safeStart();
+      } else if (event.key === "F9") {
+        event.preventDefault();
+        listening = false;
+        clearRestartTimer();
+        interimTextEl.textContent = "";
+        if (recognition && isRecognizing) {
+          recognition.stop();
+        }
+        setStatus("Detenido");
+      }
+    });
+
+    renderSteps();
+
+    window.addEventListener("load", () => {
+      if (!recognition) return;
+      setTimeout(() => {
+        safeStart();
+      }, 200);
+    });
+  </script>
+</body>
+</html>
