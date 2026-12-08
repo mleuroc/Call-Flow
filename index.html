@@ -18,13 +18,44 @@
     #startBtn { background: #16a34a; color: #fff; }
     #stopBtn { background: #dc2626; color: #fff; }
     #resetBtn { background: #334155; color: #fff; }
-    #statusBadge, #doneCounter { font-size: 13px; padding: 6px 10px; border-radius: 6px; background: #1e293b; border: 1px solid #334155; color: #cbd5e1; }
+
+    #statusBadge, #doneCounter {
+      font-size: 13px;
+      font-weight: bold;
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid #334155;
+      transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    /* Colores de retentiva visual para Estado */
+    #statusBadge.status-listening {
+      background: #14532d;
+      border-color: #22c55e;
+      color: #dcfce7;
+      box-shadow: 0 0 10px rgba(34, 197, 94, 0.35);
+    }
+    #statusBadge.status-warning {
+      background: #7c2d12;
+      border-color: #f97316;
+      color: #ffedd5;
+      box-shadow: 0 0 10px rgba(249, 115, 22, 0.3);
+    }
+    #statusBadge.status-stopped {
+      background: #7f1d1d;
+      border-color: #ef4444;
+      color: #fee2e2;
+      box-shadow: 0 0 12px rgba(239, 68, 68, 0.4);
+    }
+
     .step { border: 1px solid #334155; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; background: #1e293b; cursor: pointer; user-select: none; }
     .step:hover { border-color: #64748b; }
     .step.done { border-color: #22c55e; background: #14532d; opacity: 0.92; }
     .step.important { border-color: #f59e0b; background: #451a03; box-shadow: inset 3px 0 0 #f59e0b; }
     .step.important:hover { border-color: #fbbf24; }
-    .important-badge { display: inline-block; margin-left: 6px; padding: 2px 6px; font-size: 11px; border-radius: 4px; background: #f59e0b; color: #14171c; vertical-align: middle; }
+    .important-badge { display: inline-block; margin-left: 6px; padding: 2px 6px; font-size: 11px; font-weight: bold; border-radius: 4px; background: #f59e0b; color: #14171c; vertical-align: middle; }
+    .mandatory-badge { display: inline-block; margin-left: 6px; padding: 2px 6px; font-size: 11px; font-weight: bold; border-radius: 4px; background: #ef4444; color: #fff; vertical-align: middle; }
+    .timing-badge { display: inline-block; margin-left: 6px; padding: 2px 7px; font-size: 11px; font-weight: bold; border-radius: 4px; background: #7e22ce; color: #f3e8ff; border: 1px solid #c084fc; vertical-align: middle; }
     .highlight-req { color: #fbbf24; font-weight: bold; text-decoration: underline; }
     .sub-rule { display: block; margin-top: 4px; font-size: 12px; color: #fde68a; }
     .title { font-weight: bold; }
@@ -71,8 +102,8 @@
     <button id="startBtn">Iniciar escucha (F8)</button>
     <button id="stopBtn">Detener (F9)</button>
     <button id="resetBtn">Reiniciar</button>
-    <span id="statusBadge">Estado: Inactivo</span>
-    <span id="doneCounter">Completados: 0 / 18</span>
+    <span id="statusBadge" class="status-stopped">Estado: Inactivo</span>
+    <span id="doneCounter">Completados: 0 / 18 (0%)</span>
   </div>
 
   <div id="stepsList"></div>
@@ -89,7 +120,7 @@
 
     const BASE_STEPS = [
       { stepNum: 1, id: "opening", label: "Call Opening: Outbound", hint: "Hello, my name is [Your Name] with Caliber Collision.", keywords: ["hello", "my", "name", "is", "your", "with", "caliber", "collision", "outbound"] },
-      { stepNum: 2, id: "disclosure", label: "Recorded Line Disclosure", important: true, hint: "This call is being recorded AND TRANSCRIBED for training and quality assurance.", keywords: ["call", "recorded", "transcribed", "training", "quality", "assurance"] },
+      { stepNum: 2, id: "disclosure", label: "Recorded Line Disclosure", important: true, mandatoryOutbound: true, hint: "This call is being recorded AND TRANSCRIBED for training and quality assurance.", keywords: ["call", "recorded", "transcribed", "training", "quality", "assurance"] },
       {
         stepNum: 3,
         id: "verification",
@@ -129,7 +160,14 @@
       { stepNum: 14, id: "contact", label: "Confirm Email and Cell Number", hint: "Confirm email address and cell number of the customer.", keywords: ["confirm", "email", "address", "cell", "number", "phone", "customer"] },
       { stepNum: 15, id: "email_exp", label: "Email Expectations", hint: "You will be receiving an email with the subject, “Complete Before Your Appointment” that contains: A work authorization, your appointment details, the center address, and a link for directions.", keywords: ["work", "authorization", "details", "directions", "links"] },
       { stepNum: 16, id: "why_caliber", label: "Why Caliber", hint: "Required phrase: Limited Lifetime Warranty.", keywords: ["required", "phrase", "limited", "lifetime", "warranty", "caliber", "use"] },
-      { stepNum: 17, id: "glass", label: "Glass Referral", hint: "Do you have any glass chips or cracks which are separate from the collision?", keywords: ["any", "glass", "chips", "cracks", "separate", "from", "collision"] },
+      {
+        stepNum: 17,
+        id: "glass",
+        label: "Glass Referral",
+        timingNote: "Al final de la llamada · No con Damages",
+        hint: "Do you have any glass chips or cracks which are separate from the collision?<span class=\"sub-rule\">Recuerda: Mencionar Glass siempre al finalizar la llamada, nunca junto con Damages.</span>",
+        keywords: ["any", "glass", "chips", "cracks", "separate", "from", "collision"]
+      },
       { stepNum: 18, id: "assistance", label: "Further Assistance", hint: "Anything else I can help with? Thank for trusting/choosing Caliber.", keywords: ["anything", "else", "help","thank you", "trusting", "choosing"] }
     ];
 
@@ -243,12 +281,67 @@
       return found;
     }
 
-    function setStatus(text) {
+    function setStatus(text, tone = "stopped") {
       statusBadge.textContent = "Estado: " + text;
+      statusBadge.classList.remove("status-listening", "status-warning", "status-stopped");
+      if (tone === "listening") {
+        statusBadge.classList.add("status-listening");
+      } else if (tone === "warning") {
+        statusBadge.classList.add("status-warning");
+      } else {
+        statusBadge.classList.add("status-stopped");
+      }
+    }
+
+    // Interpola color en escala Rojo (0%) -> Amarillo/Ámbar (50%) -> Verde (100%)
+    function getPercentageScaleStyles(pct) {
+      const clamped = Math.max(0, Math.min(100, pct));
+      let r, g, b;
+
+      if (clamped <= 50) {
+        const t = clamped / 50;
+        r = 220;
+        g = Math.round(38 + (175 - 38) * t);
+        b = Math.round(38 + (11 - 38) * t);
+      } else {
+        const t = (clamped - 50) / 50;
+        r = Math.round(220 + (22 - 220) * t);
+        g = Math.round(175 + (163 - 175) * t);
+        b = Math.round(11 + (74 - 11) * t);
+      }
+
+      const borderR = Math.min(255, r + 35);
+      const borderG = Math.min(255, g + 35);
+      const borderB = Math.min(255, b + 35);
+
+      return {
+        backgroundColor: `rgba(${r}, ${g}, ${b}, 0.28)`,
+        borderColor: `rgb(${borderR}, ${borderG}, ${borderB})`,
+        color: "#f8fafc",
+        boxShadow: `0 0 10px rgba(${r}, ${g}, ${b}, 0.35)`
+      };
     }
 
     function updateCounter() {
-      doneCounter.textContent = `Completados: ${completed.size} / ${activeSteps.length}`;
+      const currentFlow = FLOWS[currentFlowKey];
+      const isOutbound = currentFlow && currentFlow.direction === "outbound";
+      const hasStep2 = activeSteps.some((s) => s.id === "disclosure");
+      const step2Completed = !isOutbound || !hasStep2 || completed.has("disclosure");
+
+      const rawPct = activeSteps.length > 0
+        ? Math.round((completed.size / activeSteps.length) * 100)
+        : 0;
+
+      const finalPct = step2Completed ? rawPct : 0;
+      const noteText = (!step2Completed) ? " · Paso 2 obligatorio (0%)" : "";
+
+      doneCounter.textContent = `Completados: ${completed.size} / ${activeSteps.length} (${finalPct}%)${noteText}`;
+
+      const styles = getPercentageScaleStyles(finalPct);
+      doneCounter.style.backgroundColor = styles.backgroundColor;
+      doneCounter.style.borderColor = styles.borderColor;
+      doneCounter.style.color = styles.color;
+      doneCounter.style.boxShadow = styles.boxShadow;
     }
 
     function clearAllMoveTimers() {
@@ -312,6 +405,9 @@
       const threshold = getStepThreshold(s);
       const isPendingMove = isDone && !settled.has(s.id);
       const isImportantPending = Boolean(s.important) && !isDone;
+      const isOutbound = FLOWS[currentFlowKey]?.direction === "outbound";
+      const showOutboundMandatoryTag = Boolean(s.mandatoryOutbound) && isOutbound && !isDone;
+      const timingTag = s.timingNote ? `<span class="timing-badge">${s.timingNote}</span>` : "";
       const customStatus = typeof s.checkCustom === "function"
         ? (matchedByStep.get(s.id + "__custom") || "pendiente: nombre+apellido y vehículo")
         : null;
@@ -323,7 +419,7 @@
       div.className = "step" + (isDone ? " done" : "") + (isImportantPending ? " important" : "");
       div.onclick = () => toggleStepManual(s.id);
       div.innerHTML = `
-        <div class="title">${isDone ? "✅" : "⬜"} ${s.title}${s.important ? `<span class="important-badge">Clave</span>` : ""}${isPendingMove ? " · (se moverá en 7s)" : ""}</div>
+        <div class="title">${isDone ? "✅" : "⬜"} ${s.title}${s.important ? `<span class="important-badge">Clave</span>` : ""}${showOutboundMandatoryTag ? `<span class="mandatory-badge">0% si se omite en Outbound</span>` : ""}${timingTag}${isPendingMove ? " · (se moverá en 7s)" : ""}</div>
         <div class="phrase">${s.hint}</div>
         <div class="progress-tag">${progressText} · Clic para ${isDone ? "desmarcar" : "marcar y mover al final"}</div>
       `;
@@ -453,7 +549,7 @@
 
     if (!SpeechRec) {
       finalTextEl.textContent = "Tu navegador no soporta SpeechRecognition. Usa Chrome o Edge.";
-      setStatus("No soportado");
+      setStatus("No soportado", "stopped");
     } else {
       recognition = new SpeechRec();
       recognition.lang = "en-US";
@@ -463,7 +559,7 @@
       recognition.onstart = () => {
         isRecognizing = true;
         restartAttempts = 0;
-        setStatus("Escuchando");
+        setStatus("Escuchando", "listening");
       };
 
       recognition.onresult = (event) => {
@@ -487,15 +583,15 @@
           listening = false;
           permissionBlocked = true;
           clearRestartTimer();
-          setStatus("Permiso denegado o bloqueado (pulsa Iniciar escucha o usa Espacio)");
+          setStatus("Permiso denegado o bloqueado (pulsa Iniciar escucha o usa F8)", "stopped");
         } else if (event.error === "network") {
-          setStatus("Error de red en reconocimiento");
+          setStatus("Error de red en reconocimiento", "warning");
         } else if (event.error !== "no-speech" && event.error !== "aborted") {
-          setStatus("Aviso: " + event.error);
+          setStatus("Aviso: " + event.error, "warning");
         } else if (listening) {
-          setStatus("Pausado (reiniciando...)");
+          setStatus("Pausado (reiniciando...)", "warning");
         } else {
-          setStatus("Pausado");
+          setStatus("Detenido", "stopped");
         }
       };
 
@@ -504,13 +600,13 @@
         interimTextEl.textContent = "";
 
         if (!listening || permissionBlocked) {
-          setStatus(permissionBlocked ? "Detenido por permiso" : "Detenido");
+          setStatus(permissionBlocked ? "Detenido por permiso" : "Detenido", "stopped");
           return;
         }
 
         if (restartAttempts < MAX_RESTART_ATTEMPTS) {
           restartAttempts += 1;
-          setStatus(`Pausado — reiniciando (${restartAttempts}/${MAX_RESTART_ATTEMPTS})...`);
+          setStatus(`Pausado — reiniciando (${restartAttempts}/${MAX_RESTART_ATTEMPTS})...`, "warning");
           clearRestartTimer();
           restartTimer = setTimeout(() => {
             if (listening && !isRecognizing && !permissionBlocked) {
@@ -519,7 +615,7 @@
           }, 400);
         } else {
           listening = false;
-          setStatus("Pausado (pulsa Iniciar escucha o F8)");
+          setStatus("Detenido — pulsa Iniciar escucha o F8", "stopped");
         }
       };
     }
@@ -538,7 +634,7 @@
       if (recognition && isRecognizing) {
         recognition.stop();
       }
-      setStatus("Detenido");
+      setStatus("Detenido", "stopped");
     };
 
     document.getElementById("resetBtn").onclick = () => {
@@ -566,7 +662,7 @@
         if (recognition && isRecognizing) {
           recognition.stop();
         }
-        setStatus("Detenido");
+        setStatus("Detenido", "stopped");
       }
     });
 
