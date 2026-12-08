@@ -25,6 +25,8 @@
     .step.important { border-color: #f59e0b; background: #451a03; box-shadow: inset 3px 0 0 #f59e0b; }
     .step.important:hover { border-color: #fbbf24; }
     .important-badge { display: inline-block; margin-left: 6px; padding: 2px 6px; font-size: 11px; border-radius: 4px; background: #f59e0b; color: #14171c; vertical-align: middle; }
+    .highlight-req { color: #fbbf24; font-weight: bold; text-decoration: underline; }
+    .sub-rule { display: block; margin-top: 4px; font-size: 12px; color: #fde68a; }
     .title { font-weight: bold; }
     .phrase { font-size: 13px; color: #cbd5e1; margin-top: 4px; }
     .progress-tag { font-size: 12px; color: #94a3b8; margin-top: 6px; }
@@ -88,7 +90,32 @@
     const BASE_STEPS = [
       { stepNum: 1, id: "opening", label: "Call Opening: Outbound", hint: "Hello, my name is [Your Name] with Caliber Collision.", keywords: ["hello", "my", "name", "is", "your", "with", "caliber", "collision", "outbound"] },
       { stepNum: 2, id: "disclosure", label: "Recorded Line Disclosure", important: true, hint: "This call is being recorded AND TRANSCRIBED for training and quality assurance.", keywords: ["call", "recorded", "transcribed", "training", "quality", "assurance"] },
-      { stepNum: 3, id: "verification", label: "Customer Verification", hint: "Customer's NAME AND LAST NAME + Vehicle Yr/Make/Model + Insurance company", keywords: ["speaking", "claim", "vehicle", "make", "model", "insurance", "company", "verify"] },
+      {
+        stepNum: 3,
+        id: "verification",
+        label: "Customer Verification",
+        hint: `Customer's <span class="highlight-req">NAME AND LAST NAME</span> + Vehicle Yr/Make/Model (e.g. 2003 Ford Explorer) + Insurance company<span class="sub-rule">Requiere: Nombre y apellido + Vehículo (año y marca/modelo) para avanzar.</span>`,
+        keywords: ["speaking", "claim", "vehicle", "year", "make", "model", "insurance", "company", "verify", "name", "last"],
+        checkCustom: (cleanText) => {
+          const hasFirstAndLastName =
+            /\b(?:my name is|i am|i'm|this is|full name is|name is|last name is|speaking with|verifying)\s+[a-z]{2,}\s+[a-z]{2,}\b/i.test(cleanText) ||
+            (/\b(?:first and last name|name and last name|full name|last name)\b/i.test(cleanText) && /\b[a-z]{2,}\s+[a-z]{2,}\b/i.test(cleanText));
+
+          const hasVehicleYear = /\b(?:19[89]\d|20[0-2]\d)\b/.test(cleanText) || /\btwo thousand\b/i.test(cleanText);
+          const hasVehicleMakeOrRef = /\b(?:vehicle|car|suv|truck|year|make|model|ford|explorer|chevy|chevrolet|toyota|honda|nissan|hyundai|kia|subaru|mazda|jeep|dodge|ram|gmc|bmw|audi|mercedes|lexus|acura|volkswagen|volvo|tesla|f-?150|camry|civic|accord|rav4|cr-?v|altima|silverado|tahoe|escape)\b/i.test(cleanText);
+          const hasVehicle = hasVehicleYear && hasVehicleMakeOrRef;
+
+          const matchedParts = [];
+          if (hasFirstAndLastName) matchedParts.push("nombre+apellido");
+          if (hasVehicle) matchedParts.push("vehículo");
+          if (/\b(?:insurance|company|claim)\b/i.test(cleanText)) matchedParts.push("seguro");
+
+          return {
+            passed: hasFirstAndLastName && hasVehicle,
+            label: matchedParts.length ? matchedParts.join(", ") : "pendiente: nombre+apellido y vehículo"
+          };
+        }
+      },
       { stepNum: 4, id: "empathy", label: "Empathy", hint: "Is everyone okay after the accident/incident?", keywords: ["everyone", "okay", "after", "accident", "incident", "hope", "alright", "everything"] },
       { stepNum: 5, id: "safety", label: "Vehicle Safety", hint: "Is the vehicle safe to drive? Confirm tow if marked non-drive.", keywords: ["vehicle", "safe", "drive", "confirm", "tow", "non-drive", "is"] },
       { stepNum: 6, id: "taillights", label: "Taillights Working", hint: "Are your taillights not working due to your loss?", keywords: ["taillights", "tail", "lights", "not", "working", "due", "loss", "are", "your", "properly"] },
@@ -285,13 +312,20 @@
       const threshold = getStepThreshold(s);
       const isPendingMove = isDone && !settled.has(s.id);
       const isImportantPending = Boolean(s.important) && !isDone;
+      const customStatus = typeof s.checkCustom === "function"
+        ? (matchedByStep.get(s.id + "__custom") || "pendiente: nombre+apellido y vehículo")
+        : null;
+      const progressText = customStatus
+        ? `Validación: ${customStatus}${foundWords.length ? ` · Palabras: ${foundWords.join(", ")}` : ""}`
+        : `Coincidencias: ${Math.min(foundWords.length, threshold)}/${threshold} palabras${foundWords.length ? ` (${foundWords.join(", ")})` : ""}`;
+
       const div = document.createElement("div");
       div.className = "step" + (isDone ? " done" : "") + (isImportantPending ? " important" : "");
       div.onclick = () => toggleStepManual(s.id);
       div.innerHTML = `
         <div class="title">${isDone ? "✅" : "⬜"} ${s.title}${s.important ? `<span class="important-badge">Clave</span>` : ""}${isPendingMove ? " · (se moverá en 7s)" : ""}</div>
         <div class="phrase">${s.hint}</div>
-        <div class="progress-tag">Coincidencias: ${Math.min(foundWords.length, threshold)}/${threshold} palabras${foundWords.length ? ` (${foundWords.join(", ")})` : ""} · Clic para ${isDone ? "desmarcar" : "marcar y mover al final"}</div>
+        <div class="progress-tag">${progressText} · Clic para ${isDone ? "desmarcar" : "marcar y mover al final"}</div>
       `;
       return div;
     }
@@ -370,7 +404,18 @@
           changed = true;
         }
 
-        if (!completed.has(s.id) && foundWords.length >= threshold) {
+        let isSatisfied = foundWords.length >= threshold;
+        if (typeof s.checkCustom === "function") {
+          const customResult = s.checkCustom(clean);
+          const prevCustom = matchedByStep.get(s.id + "__custom");
+          if (customResult.label !== prevCustom) {
+            matchedByStep.set(s.id + "__custom", customResult.label);
+            changed = true;
+          }
+          isSatisfied = customResult.passed;
+        }
+
+        if (!completed.has(s.id) && isSatisfied) {
           markStepCompleted(s.id);
           changed = true;
         }
