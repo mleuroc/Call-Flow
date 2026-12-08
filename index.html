@@ -5,14 +5,43 @@
   <title>Call Flow Auto-Check (8 Flows)</title>
   <style>
     body { font-family: Arial, sans-serif; margin: 20px; background: #14171c; color: #f1f5f9; }
-    .top-bar { display: flex; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
+    .top-bar { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
+    .top-title-row { width: 100%; margin-top: 2px; }
     .selectors-row { display: flex; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
     .selector-group { display: flex; align-items: center; gap: 6px; background: #1e293b; border: 1px solid #334155; padding: 6px 10px; border-radius: 6px; }
     .selector-group label { font-size: 12px; font-weight: bold; color: #94a3b8; }
     .flow-select { padding: 6px 10px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; font-weight: bold; font-size: 13px; cursor: pointer; }
-    .dir-badge { font-size: 11px; font-weight: bold; padding: 4px 8px; border-radius: 999px; letter-spacing: 0.04em; text-transform: uppercase; }
+    .dir-badge { font-size: 11px; font-weight: bold; padding: 4px 10px; border-radius: 999px; letter-spacing: 0.04em; text-transform: uppercase; }
     .dir-badge.outbound { background: #1d4ed8; color: #dbeafe; border: 1px solid #3b82f6; }
     .dir-badge.inbound { background: #6d28d9; color: #ede9fe; border: 1px solid #8b5cf6; }
+
+    #topPercentBadge {
+      font-size: 12px;
+      font-weight: bold;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid #475569;
+      transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    #topStep2Alert {
+      font-size: 11px;
+      font-weight: bold;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(239, 68, 68, 0.22);
+      color: #fecaca;
+      border: 1px solid #ef4444;
+      box-shadow: 0 0 8px rgba(239, 68, 68, 0.3);
+    }
+
+    #topStep2Alert.ok {
+      background: rgba(22, 163, 74, 0.2);
+      color: #dcfce7;
+      border-color: #22c55e;
+      box-shadow: none;
+    }
+
     .controls { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
     button { padding: 10px 14px; border: 0; border-radius: 6px; cursor: pointer; font-weight: bold; }
     #startBtn { background: #16a34a; color: #fff; }
@@ -26,6 +55,12 @@
       border-radius: 6px;
       border: 1px solid #334155;
       transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    #doneCounter {
+      background: #1e293b;
+      border-color: #334155;
+      color: #cbd5e1;
     }
 
     /* Colores de retentiva visual para Estado */
@@ -69,7 +104,11 @@
 <body>
   <div class="top-bar">
     <span id="directionBadge" class="dir-badge outbound">Outbound</span>
-    <h3 id="flowHeading" style="margin: 0;">Call Flow Checklist — Outbound Progressive Drop Off</h3>
+    <span id="topPercentBadge">0%</span>
+    <span id="topStep2Alert">Paso 2 obligatorio en Outbound (0% si se omite)</span>
+    <div class="top-title-row">
+      <h3 id="flowHeading" style="margin: 0;">Call Flow Checklist — Outbound Progressive Drop Off</h3>
+    </div>
   </div>
 
   <div class="selectors-row">
@@ -103,7 +142,7 @@
     <button id="stopBtn">Detener (F9)</button>
     <button id="resetBtn">Reiniciar</button>
     <span id="statusBadge" class="status-stopped">Estado: Inactivo</span>
-    <span id="doneCounter">Completados: 0 / 18 (0%)</span>
+    <span id="doneCounter">Completados: 0 / 18</span>
   </div>
 
   <div id="stepsList"></div>
@@ -238,6 +277,8 @@
     const matchedByStep = new Map();
 
     const directionBadge = document.getElementById("directionBadge");
+    const topPercentBadge = document.getElementById("topPercentBadge");
+    const topStep2Alert = document.getElementById("topStep2Alert");
     const flowHeading = document.getElementById("flowHeading");
     const stepsContainer = document.getElementById("stepsList");
     const finalTextEl = document.getElementById("finalText");
@@ -333,15 +374,28 @@
         : 0;
 
       const finalPct = step2Completed ? rawPct : 0;
-      const noteText = (!step2Completed) ? " · Paso 2 obligatorio (0%)" : "";
 
-      doneCounter.textContent = `Completados: ${completed.size} / ${activeSteps.length} (${finalPct}%)${noteText}`;
+      doneCounter.textContent = `Completados: ${completed.size} / ${activeSteps.length}`;
+      topPercentBadge.textContent = `${finalPct}%`;
 
       const styles = getPercentageScaleStyles(finalPct);
-      doneCounter.style.backgroundColor = styles.backgroundColor;
-      doneCounter.style.borderColor = styles.borderColor;
-      doneCounter.style.color = styles.color;
-      doneCounter.style.boxShadow = styles.boxShadow;
+      topPercentBadge.style.backgroundColor = styles.backgroundColor;
+      topPercentBadge.style.borderColor = styles.borderColor;
+      topPercentBadge.style.color = styles.color;
+      topPercentBadge.style.boxShadow = styles.boxShadow;
+
+      if (isOutbound && hasStep2) {
+        topStep2Alert.style.display = "inline-block";
+        if (step2Completed) {
+          topStep2Alert.textContent = "Paso 2 obligatorio cumplido";
+          topStep2Alert.classList.add("ok");
+        } else {
+          topStep2Alert.textContent = "Paso 2 obligatorio en Outbound (0% si se omite)";
+          topStep2Alert.classList.remove("ok");
+        }
+      } else {
+        topStep2Alert.style.display = "none";
+      }
     }
 
     function clearAllMoveTimers() {
