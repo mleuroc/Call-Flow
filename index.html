@@ -274,6 +274,7 @@
     const dirSelect = document.getElementById("dirSelect");
     const carrierSelect = document.getElementById("carrierSelect");
     const apptSelect = document.getElementById("apptSelect");
+    const estimateOption = apptSelect.querySelector('option[value="estimate"]');
 
     let currentFlowKey = "outbound_progressive_dropoff";
     let activeSteps = FLOWS[currentFlowKey].steps;
@@ -552,7 +553,20 @@
       directionBadge.className = "dir-badge " + (isInbound ? "inbound" : "outbound");
     }
 
+    function syncAppointmentOptions() {
+      const isProgressive = carrierSelect.value === "progressive";
+      if (isProgressive) {
+        if (estimateOption.parentElement === apptSelect) {
+          apptSelect.removeChild(estimateOption);
+        }
+        apptSelect.value = "dropoff";
+      } else if (estimateOption.parentElement !== apptSelect) {
+        apptSelect.appendChild(estimateOption);
+      }
+    }
+
     function syncFlowFromSelectors() {
+      syncAppointmentOptions();
       const flowKey = `${dirSelect.value}_${carrierSelect.value}_${apptSelect.value}`;
       const flow = FLOWS[flowKey];
       if (!flow) return;
@@ -747,6 +761,7 @@
       }
     });
 
+    syncAppointmentOptions();
     renderSteps();
 
     window.addEventListener("load", () => {
