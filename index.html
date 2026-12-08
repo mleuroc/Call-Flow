@@ -24,7 +24,7 @@
       transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
     }
 
-    #topStep2Alert {
+    .mandatory-top-pill {
       font-size: 11px;
       font-weight: bold;
       padding: 4px 10px;
@@ -35,7 +35,7 @@
       box-shadow: 0 0 8px rgba(239, 68, 68, 0.3);
     }
 
-    #topStep2Alert.ok {
+    .mandatory-top-pill.ok {
       background: rgba(22, 163, 74, 0.2);
       color: #dcfce7;
       border-color: #22c55e;
@@ -105,7 +105,8 @@
   <div class="top-bar">
     <span id="directionBadge" class="dir-badge outbound">Outbound</span>
     <span id="topPercentBadge">0%</span>
-    <span id="topStep2Alert">Paso 2 obligatorio en Outbound (0% si se omite)</span>
+    <span id="topStep2Alert" class="mandatory-top-pill">Paso 2 obligatorio en Outbound (0% si se omite)</span>
+    <span id="topTaillightsAlert" class="mandatory-top-pill">Taillights obligatorio cuando aplica (0% si se omite)</span>
     <div class="top-title-row">
       <h3 id="flowHeading" style="margin: 0;">Call Flow Checklist — Outbound Progressive Drop Off</h3>
     </div>
@@ -158,7 +159,7 @@
     const MOVE_DELAY_MS = 7000;
 
     const BASE_STEPS = [
-      { stepNum: 1, id: "opening", label: "Call Opening: ", hint: "Hello, my name is [Your Name] with Caliber Collision.", keywords: ["hello", "my", "name", "is", "your", "with", "caliber", "collision", "outbound"] },
+      { stepNum: 1, id: "opening", label: "Call Opening: Outbound", hint: "Hello, my name is [Your Name] with Caliber Collision.", keywords: ["hello", "my", "name", "is", "your", "with", "caliber", "collision", "outbound"] },
       { stepNum: 2, id: "disclosure", label: "Recorded Line Disclosure", important: true, mandatoryOutbound: true, hint: "This call is being recorded AND TRANSCRIBED for training and quality assurance.", keywords: ["call", "recorded", "transcribed", "training", "quality", "assurance"] },
       {
         stepNum: 3,
@@ -188,7 +189,7 @@
       },
       { stepNum: 4, id: "empathy", label: "Empathy", hint: "Is everyone okay after the accident/incident?", keywords: ["everyone", "okay", "after", "accident", "incident", "hope", "alright", "everything"] },
       { stepNum: 5, id: "safety", label: "Vehicle Safety", hint: "Is the vehicle safe to drive? Confirm tow if marked non-drive.", keywords: ["vehicle", "safe", "drive", "confirm", "tow", "non-drive", "is"] },
-      { stepNum: 6, id: "taillights", label: "Taillights Working", hint: "Are your taillights not working due to your loss?", keywords: ["taillights", "tail", "lights", "not", "working", "due", "loss", "are", "your", "properly"] },
+      { stepNum: 6, id: "taillights", label: "Taillights Working", mandatoryWhenPresent: true, hint: "Are your taillights not working due to your loss?<span class=\"sub-rule\">Obligatorio en los flujos donde aplica (0% si se omite).</span>", keywords: ["taillights", "tail", "lights", "not", "working", "due", "loss", "are", "your", "properly"] },
       { stepNum: 7, id: "damages", label: "Confirm All Damages", hint: "Where is the damage to the vehicle that you can see? Ask probing questions.", keywords: ["where", "damage", "vehicle", "can", "see", "probing", "questions", "repair"] },
       { stepNum: 8, id: "state", label: "Verify State", hint: "Verify which state repairs are being handled in.", keywords: ["you", "state", "are", "of", "located"] },
       { stepNum: 9, id: "rental", label: "Rental", hint: "Confirm if the customer will need a rental vehicle.", keywords: ["rental", "vehicle", "is", "you"] },
@@ -207,7 +208,7 @@
         hint: "Do you have any glass chips or cracks which are separate from the collision?<span class=\"sub-rule\">Recuerda: Mencionar Glass siempre al finalizar la llamada, nunca junto con Damages.</span>",
         keywords: ["any", "glass", "chips", "cracks", "separate", "from", "collision"]
       },
-      { stepNum: 18, id: "assistance", label: "Further Assistance", hint: "Anything else I can help with? Thank for trusting/choosing Caliber.", keywords: ["anything", "else", "help", "trusting", "choosing"] }
+      { stepNum: 18, id: "assistance", label: "Further Assistance", hint: "Anything else I can help with? Thank for trusting/choosing Caliber.", keywords: ["anything", "else", "help","thank you", "trusting", "choosing"] }
     ];
 
     function buildFlowSteps(excludedStepNums) {
@@ -279,6 +280,7 @@
     const directionBadge = document.getElementById("directionBadge");
     const topPercentBadge = document.getElementById("topPercentBadge");
     const topStep2Alert = document.getElementById("topStep2Alert");
+    const topTaillightsAlert = document.getElementById("topTaillightsAlert");
     const flowHeading = document.getElementById("flowHeading");
     const stepsContainer = document.getElementById("stepsList");
     const finalTextEl = document.getElementById("finalText");
@@ -369,11 +371,16 @@
       const hasStep2 = activeSteps.some((s) => s.id === "disclosure");
       const step2Completed = !isOutbound || !hasStep2 || completed.has("disclosure");
 
+      const hasTaillights = activeSteps.some((s) => s.id === "taillights");
+      const taillightsCompleted = !hasTaillights || completed.has("taillights");
+
+      const mandatoryOk = step2Completed && taillightsCompleted;
+
       const rawPct = activeSteps.length > 0
         ? Math.round((completed.size / activeSteps.length) * 100)
         : 0;
 
-      const finalPct = step2Completed ? rawPct : 0;
+      const finalPct = mandatoryOk ? rawPct : 0;
 
       doneCounter.textContent = `Completados: ${completed.size} / ${activeSteps.length}`;
       topPercentBadge.textContent = `${finalPct}%`;
@@ -395,6 +402,19 @@
         }
       } else {
         topStep2Alert.style.display = "none";
+      }
+
+      if (hasTaillights) {
+        topTaillightsAlert.style.display = "inline-block";
+        if (taillightsCompleted) {
+          topTaillightsAlert.textContent = "Taillights obligatorio cumplido";
+          topTaillightsAlert.classList.add("ok");
+        } else {
+          topTaillightsAlert.textContent = "Taillights obligatorio en este flujo (0% si se omite)";
+          topTaillightsAlert.classList.remove("ok");
+        }
+      } else {
+        topTaillightsAlert.style.display = "none";
       }
     }
 
@@ -461,6 +481,7 @@
       const isImportantPending = Boolean(s.important) && !isDone;
       const isOutbound = FLOWS[currentFlowKey]?.direction === "outbound";
       const showOutboundMandatoryTag = Boolean(s.mandatoryOutbound) && isOutbound && !isDone;
+      const showPresentMandatoryTag = Boolean(s.mandatoryWhenPresent) && !isDone;
       const timingTag = s.timingNote ? `<span class="timing-badge">${s.timingNote}</span>` : "";
       const customStatus = typeof s.checkCustom === "function"
         ? (matchedByStep.get(s.id + "__custom") || "pendiente: nombre+apellido y vehículo")
@@ -473,7 +494,7 @@
       div.className = "step" + (isDone ? " done" : "") + (isImportantPending ? " important" : "");
       div.onclick = () => toggleStepManual(s.id);
       div.innerHTML = `
-        <div class="title">${isDone ? "✅" : "⬜"} ${s.title}${s.important ? `<span class="important-badge">Clave</span>` : ""}${showOutboundMandatoryTag ? `<span class="mandatory-badge">0% si se omite en Outbound</span>` : ""}${timingTag}${isPendingMove ? " · (se moverá en 7s)" : ""}</div>
+        <div class="title">${isDone ? "✅" : "⬜"} ${s.title}${s.important ? `<span class="important-badge">Clave</span>` : ""}${showOutboundMandatoryTag ? `<span class="mandatory-badge">0% si se omite en Outbound</span>` : ""}${showPresentMandatoryTag ? `<span class="mandatory-badge">Obligatorio · 0% si se omite</span>` : ""}${timingTag}${isPendingMove ? " · (se moverá en 7s)" : ""}</div>
         <div class="phrase">${s.hint}</div>
         <div class="progress-tag">${progressText} · Clic para ${isDone ? "desmarcar" : "marcar y mover al final"}</div>
       `;
