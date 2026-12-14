@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>Call Flow Auto-Check (8 Flows)</title>
+  <title>Call Flow Auto-Check (Flows)</title>
   <style>
     body { font-family: Arial, sans-serif; margin: 20px; background: #14171c; color: #f1f5f9; }
     .top-bar { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
@@ -137,6 +137,8 @@
       <label for="carrierSelect">Tipo:</label>
       <select id="carrierSelect" class="flow-select">
         <option value="progressive">Progressive</option>
+        <option value="geico">GEICO</option>
+        <option value="amfam">American Family</option>
         <option value="general">General</option>
       </select>
     </div>
@@ -172,7 +174,13 @@
     const REQUIRED_WORDS = 4;
     const MOVE_DELAY_MS = 7000;
     const AUTO_RESET_COOLDOWN_MS = 60000; // 1 minuto mínimo desde el último reinicio/inicio
-    const AUTO_RESET_MIN_STEPS = 3;      // Opcional: también permite reiniciar si ya avanzaste al menos 3 pasos
+    const DROP_OFF_ONLY_CARRIERS = new Set(["progressive", "geico", "amfam"]);
+    const CARRIER_LABELS = {
+      progressive: "Progressive",
+      geico: "GEICO",
+      amfam: "American Family",
+      general: "General"
+    };
 
     const BASE_STEPS = [
       { stepNum: 1, id: "opening", label: "Call Opening: ", hint: "Hello, my name is [Your Name] with Caliber Collision.", keywords: ["hello", "my", "name", "is", "your", "with", "caliber", "collision", "outbound"] },
@@ -244,16 +252,42 @@
         }));
     }
 
-    const FLOWS = {
-      outbound_progressive_dropoff: { direction: "outbound", label: "Outbound Progressive Drop Off", steps: buildFlowSteps([]) },
-      outbound_progressive_estimate: { direction: "outbound", label: "Outbound Progressive Estimate", steps: buildFlowSteps([9, 12]) },
-      outbound_general_dropoff: { direction: "outbound", label: "Outbound General Drop Off", steps: buildFlowSteps([6]) },
-      outbound_general_estimate: { direction: "outbound", label: "Outbound General Estimate", steps: buildFlowSteps([6, 9, 12]) },
-      inbound_progressive_dropoff: { direction: "inbound", label: "Inbound Progressive Drop Off", steps: buildFlowSteps([2]) },
-      inbound_progressive_estimate: { direction: "inbound", label: "Inbound Progressive Estimate", steps: buildFlowSteps([2, 9, 12]) },
-      inbound_general_dropoff: { direction: "inbound", label: "Inbound General Drop Off", steps: buildFlowSteps([2, 6]) },
-      inbound_general_estimate: { direction: "inbound", label: "Inbound General Estimate", steps: buildFlowSteps([2, 6, 9, 12]) }
-    };
+    function buildFlows() {
+      const flows = {};
+      const directions = ["outbound", "inbound"];
+      const carriers = ["progressive", "geico", "amfam", "general"];
+      const appointments = ["dropoff", "estimate"];
+
+      directions.forEach((direction) => {
+        carriers.forEach((carrier) => {
+          appointments.forEach((appt) => {
+            if (appt === "estimate" && DROP_OFF_ONLY_CARRIERS.has(carrier)) {
+              return;
+            }
+
+            const excluded = [];
+            if (direction === "inbound") excluded.push(2);
+            if (carrier === "general" || carrier === "geico" || carrier === "amfam") excluded.push(6);
+            if (appt === "estimate") excluded.push(9, 12);
+
+            const dirLabel = direction === "outbound" ? "Outbound" : "Inbound";
+            const apptLabel = appt === "dropoff" ? "Drop Off" : "Estimate";
+            const key = `${direction}_${carrier}_${appt}`;
+
+            flows[key] = {
+              direction,
+              carrier,
+              label: `${dirLabel} ${CARRIER_LABELS[carrier]} ${apptLabel}`,
+              steps: buildFlowSteps(excluded)
+            };
+          });
+        });
+      });
+
+      return flows;
+    }
+
+    const FLOWS = buildFlows();
 
     const dirSelect = document.getElementById("dirSelect");
     const carrierSelect = document.getElementById("carrierSelect");
@@ -529,7 +563,7 @@
         return false;
       }
 
-      return completed.size >= 1 || elapsedSinceStart >= AUTO_RESET_COOLDOWN_MS;
+      return true;
     }
 
     function triggerAutoResetForNewCall(openingPiece) {
@@ -554,8 +588,8 @@
     }
 
     function syncAppointmentOptions() {
-      const isProgressive = carrierSelect.value === "progressive";
-      if (isProgressive) {
+      const isDropOffOnly = DROP_OFF_ONLY_CARRIERS.has(carrierSelect.value);
+      if (isDropOffOnly) {
         if (estimateOption.parentElement === apptSelect) apptSelect.removeChild(estimateOption);
         apptSelect.value = "dropoff";
       } else if (estimateOption.parentElement !== apptSelect) {
