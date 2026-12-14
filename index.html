@@ -83,6 +83,18 @@
       box-shadow: 0 0 12px rgba(239, 68, 68, 0.4);
     }
 
+    #autoResetBanner {
+      display: none;
+      margin-bottom: 12px;
+      padding: 8px 12px;
+      border-radius: 6px;
+      background: #0f766e;
+      border: 1px solid #2dd4bf;
+      color: #f0fdfa;
+      font-size: 13px;
+      font-weight: bold;
+    }
+
     .step { border: 1px solid #334155; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; background: #1e293b; cursor: pointer; user-select: none; }
     .step:hover { border-color: #64748b; }
     .step.done { border-color: #22c55e; background: #14532d; opacity: 0.92; }
@@ -146,6 +158,8 @@
     <span id="doneCounter">Completados: 0 / 18</span>
   </div>
 
+  <div id="autoResetBanner"></div>
+
   <div id="stepsList"></div>
 
   <div id="transcriptBox">
@@ -157,6 +171,8 @@
   <script>
     const REQUIRED_WORDS = 4;
     const MOVE_DELAY_MS = 7000;
+    const AUTO_RESET_COOLDOWN_MS = 60000; // 1 minuto mínimo desde el último reinicio/inicio
+    const AUTO_RESET_MIN_STEPS = 3;      // Opcional: también permite reiniciar si ya avanzaste al menos 3 pasos
 
     const BASE_STEPS = [
       { stepNum: 1, id: "opening", label: "Call Opening: ", hint: "Hello, my name is [Your Name] with Caliber Collision.", keywords: ["hello", "my", "name", "is", "your", "with", "caliber", "collision", "outbound"] },
@@ -229,46 +245,14 @@
     }
 
     const FLOWS = {
-      outbound_progressive_dropoff: {
-        direction: "outbound",
-        label: "Outbound Progressive Drop Off",
-        steps: buildFlowSteps([])
-      },
-      outbound_progressive_estimate: {
-        direction: "outbound",
-        label: "Outbound Progressive Estimate",
-        steps: buildFlowSteps([9, 12])
-      },
-      outbound_general_dropoff: {
-        direction: "outbound",
-        label: "Outbound General Drop Off",
-        steps: buildFlowSteps([6])
-      },
-      outbound_general_estimate: {
-        direction: "outbound",
-        label: "Outbound General Estimate",
-        steps: buildFlowSteps([6, 9, 12])
-      },
-      inbound_progressive_dropoff: {
-        direction: "inbound",
-        label: "Inbound Progressive Drop Off",
-        steps: buildFlowSteps([2])
-      },
-      inbound_progressive_estimate: {
-        direction: "inbound",
-        label: "Inbound Progressive Estimate",
-        steps: buildFlowSteps([2, 9, 12])
-      },
-      inbound_general_dropoff: {
-        direction: "inbound",
-        label: "Inbound General Drop Off",
-        steps: buildFlowSteps([2, 6])
-      },
-      inbound_general_estimate: {
-        direction: "inbound",
-        label: "Inbound General Estimate",
-        steps: buildFlowSteps([2, 6, 9, 12])
-      }
+      outbound_progressive_dropoff: { direction: "outbound", label: "Outbound Progressive Drop Off", steps: buildFlowSteps([]) },
+      outbound_progressive_estimate: { direction: "outbound", label: "Outbound Progressive Estimate", steps: buildFlowSteps([9, 12]) },
+      outbound_general_dropoff: { direction: "outbound", label: "Outbound General Drop Off", steps: buildFlowSteps([6]) },
+      outbound_general_estimate: { direction: "outbound", label: "Outbound General Estimate", steps: buildFlowSteps([6, 9, 12]) },
+      inbound_progressive_dropoff: { direction: "inbound", label: "Inbound Progressive Drop Off", steps: buildFlowSteps([2]) },
+      inbound_progressive_estimate: { direction: "inbound", label: "Inbound Progressive Estimate", steps: buildFlowSteps([2, 9, 12]) },
+      inbound_general_dropoff: { direction: "inbound", label: "Inbound General Drop Off", steps: buildFlowSteps([2, 6]) },
+      inbound_general_estimate: { direction: "inbound", label: "Inbound General Estimate", steps: buildFlowSteps([2, 6, 9, 12]) }
     };
 
     const dirSelect = document.getElementById("dirSelect");
@@ -294,8 +278,22 @@
     const interimTextEl = document.getElementById("interimText");
     const statusBadge = document.getElementById("statusBadge");
     const doneCounter = document.getElementById("doneCounter");
+    const autoResetBanner = document.getElementById("autoResetBanner");
 
     let accumulatedTranscript = "";
+    let lastFlowStartTime = Date.now();
+    let lastAutoResetAt = 0;
+    let lastAutoResetSignature = "";
+    let bannerTimer = null;
+
+    function showAutoResetBanner(message) {
+      autoResetBanner.textContent = message;
+      autoResetBanner.style.display = "block";
+      if (bannerTimer) clearTimeout(bannerTimer);
+      bannerTimer = setTimeout(() => {
+        autoResetBanner.style.display = "none";
+      }, 6000);
+    }
 
     function escapeRegex(str) {
       return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -334,20 +332,14 @@
     function setStatus(text, tone = "stopped") {
       statusBadge.textContent = "Estado: " + text;
       statusBadge.classList.remove("status-listening", "status-warning", "status-stopped");
-      if (tone === "listening") {
-        statusBadge.classList.add("status-listening");
-      } else if (tone === "warning") {
-        statusBadge.classList.add("status-warning");
-      } else {
-        statusBadge.classList.add("status-stopped");
-      }
+      if (tone === "listening") statusBadge.classList.add("status-listening");
+      else if (tone === "warning") statusBadge.classList.add("status-warning");
+      else statusBadge.classList.add("status-stopped");
     }
 
-    // Interpola color en escala Rojo (0%) -> Amarillo/Ámbar (50%) -> Verde (100%)
     function getPercentageScaleStyles(pct) {
       const clamped = Math.max(0, Math.min(100, pct));
       let r, g, b;
-
       if (clamped <= 50) {
         const t = clamped / 50;
         r = 220;
@@ -359,14 +351,9 @@
         g = Math.round(175 + (163 - 175) * t);
         b = Math.round(11 + (74 - 11) * t);
       }
-
-      const borderR = Math.min(255, r + 35);
-      const borderG = Math.min(255, g + 35);
-      const borderB = Math.min(255, b + 35);
-
       return {
         backgroundColor: `rgba(${r}, ${g}, ${b}, 0.28)`,
-        borderColor: `rgb(${borderR}, ${borderG}, ${borderB})`,
+        borderColor: `rgb(${Math.min(255, r + 35)}, ${Math.min(255, g + 35)}, ${Math.min(255, b + 35)})`,
         color: "#f8fafc",
         boxShadow: `0 0 10px rgba(${r}, ${g}, ${b}, 0.35)`
       };
@@ -382,11 +369,7 @@
       const taillightsCompleted = !hasTaillights || completed.has("taillights");
 
       const mandatoryOk = step2Completed && taillightsCompleted;
-
-      const rawPct = activeSteps.length > 0
-        ? Math.round((completed.size / activeSteps.length) * 100)
-        : 0;
-
+      const rawPct = activeSteps.length > 0 ? Math.round((completed.size / activeSteps.length) * 100) : 0;
       const finalPct = mandatoryOk ? rawPct : 0;
 
       doneCounter.textContent = `Completados: ${completed.size} / ${activeSteps.length}`;
@@ -400,26 +383,16 @@
 
       if (isOutbound && hasStep2) {
         topStep2Alert.style.display = "inline-block";
-        if (step2Completed) {
-          topStep2Alert.textContent = "Paso 2 obligatorio cumplido";
-          topStep2Alert.classList.add("ok");
-        } else {
-          topStep2Alert.textContent = "Paso 2 obligatorio en Outbound (0% si se omite)";
-          topStep2Alert.classList.remove("ok");
-        }
+        topStep2Alert.textContent = step2Completed ? "Paso 2 obligatorio cumplido" : "Paso 2 obligatorio en Outbound (0% si se omite)";
+        topStep2Alert.classList.toggle("ok", step2Completed);
       } else {
         topStep2Alert.style.display = "none";
       }
 
       if (hasTaillights) {
         topTaillightsAlert.style.display = "inline-block";
-        if (taillightsCompleted) {
-          topTaillightsAlert.textContent = "Taillights obligatorio cumplido";
-          topTaillightsAlert.classList.add("ok");
-        } else {
-          topTaillightsAlert.textContent = "Taillights obligatorio en este flujo (0% si se omite)";
-          topTaillightsAlert.classList.remove("ok");
-        }
+        topTaillightsAlert.textContent = taillightsCompleted ? "Taillights obligatorio cumplido" : "Taillights obligatorio en este flujo (0% si se omite)";
+        topTaillightsAlert.classList.toggle("ok", taillightsCompleted);
       } else {
         topTaillightsAlert.style.display = "none";
       }
@@ -451,9 +424,7 @@
     }
 
     function markStepCompleted(id) {
-      if (!completed.has(id)) {
-        completed.add(id);
-      }
+      if (!completed.has(id)) completed.add(id);
       settled.delete(id);
       scheduleMoveToBottom(id);
     }
@@ -465,11 +436,8 @@
     }
 
     function toggleStepManual(id) {
-      if (completed.has(id)) {
-        unmarkStepCompleted(id);
-      } else {
-        markStepCompleted(id);
-      }
+      if (completed.has(id)) unmarkStepCompleted(id);
+      else markStepCompleted(id);
       renderSteps();
     }
 
@@ -515,19 +483,14 @@
       const upperSteps = activeSteps.filter((s) => !settled.has(s.id));
       const doneSteps = activeSteps.filter((s) => settled.has(s.id));
 
-      upperSteps.forEach((s) => {
-        stepsContainer.appendChild(createStepCard(s, completed.has(s.id)));
-      });
+      upperSteps.forEach((s) => stepsContainer.appendChild(createStepCard(s, completed.has(s.id))));
 
       if (doneSteps.length > 0) {
         const divider = document.createElement("div");
         divider.className = "section-divider";
         divider.textContent = `Completados (${doneSteps.length})`;
         stepsContainer.appendChild(divider);
-
-        doneSteps.forEach((s) => {
-          stepsContainer.appendChild(createStepCard(s, true));
-        });
+        doneSteps.forEach((s) => stepsContainer.appendChild(createStepCard(s, true)));
       }
     }
 
@@ -536,15 +499,52 @@
       completed.clear();
       settled.clear();
       matchedByStep.clear();
+      lastFlowStartTime = Date.now();
       if (!keepTranscript) {
         accumulatedTranscript = "";
         finalTextEl.textContent = "";
         interimTextEl.textContent = "";
       }
       renderSteps();
-      if (keepTranscript && accumulatedTranscript) {
-        checkText(accumulatedTranscript);
+      if (keepTranscript && accumulatedTranscript) checkText(accumulatedTranscript);
+    }
+
+    function isNewCallOpening(segmentText) {
+      const clean = segmentText.toLowerCase().replace(/\s+/g, " ").trim();
+      if (!clean) return false;
+      const hasCaliber = /\bcaliber(\s+collision)?\b/i.test(clean);
+      const hasIntro = /\b(?:my name is|this is|i am|i'm|calling from|calling with|speaking from)\b/i.test(clean);
+      return hasCaliber && hasIntro;
+    }
+
+    function shouldAutoResetForNewCall(segmentText) {
+      if (!isNewCallOpening(segmentText)) return false;
+
+      const now = Date.now();
+      const elapsedSinceStart = now - lastFlowStartTime;
+      if (elapsedSinceStart < AUTO_RESET_COOLDOWN_MS) return false;
+
+      const signature = segmentText.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().slice(0, 60);
+      if (signature === lastAutoResetSignature && now - lastAutoResetAt < AUTO_RESET_COOLDOWN_MS) {
+        return false;
       }
+
+      return completed.size >= 1 || elapsedSinceStart >= AUTO_RESET_COOLDOWN_MS;
+    }
+
+    function triggerAutoResetForNewCall(openingPiece) {
+      const now = Date.now();
+      lastAutoResetAt = now;
+      lastAutoResetSignature = openingPiece.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().slice(0, 60);
+
+      resetFlowState({ keepTranscript: false });
+      accumulatedTranscript = openingPiece.trim() + " ";
+      finalTextEl.textContent = accumulatedTranscript;
+      interimTextEl.textContent = "";
+
+      setStatus("Escuchando (nueva llamada)", "listening");
+      showAutoResetBanner("Nueva llamada detectada por Paso 1 (tras 1 min) — checklist reiniciado.");
+      checkText(accumulatedTranscript);
     }
 
     function updateDirectionBadge(direction) {
@@ -556,9 +556,7 @@
     function syncAppointmentOptions() {
       const isProgressive = carrierSelect.value === "progressive";
       if (isProgressive) {
-        if (estimateOption.parentElement === apptSelect) {
-          apptSelect.removeChild(estimateOption);
-        }
+        if (estimateOption.parentElement === apptSelect) apptSelect.removeChild(estimateOption);
         apptSelect.value = "dropoff";
       } else if (estimateOption.parentElement !== apptSelect) {
         apptSelect.appendChild(estimateOption);
@@ -637,9 +635,7 @@
       try {
         listening = true;
         recognition.start();
-      } catch (e) {
-        // Evita fallos si ya se está iniciando
-      }
+      } catch (e) {}
     }
 
     if (!SpeechRec) {
@@ -662,6 +658,10 @@
         for (let i = event.resultIndex; i < event.results.length; i++) {
           const piece = event.results[i][0].transcript;
           if (event.results[i].isFinal) {
+            if (shouldAutoResetForNewCall(piece)) {
+              triggerAutoResetForNewCall(piece);
+              continue;
+            }
             accumulatedTranscript += piece + " ";
           } else {
             interim += piece;
@@ -693,20 +693,16 @@
       recognition.onend = () => {
         isRecognizing = false;
         interimTextEl.textContent = "";
-
         if (!listening || permissionBlocked) {
           setStatus(permissionBlocked ? "Detenido por permiso" : "Detenido", "stopped");
           return;
         }
-
         if (restartAttempts < MAX_RESTART_ATTEMPTS) {
           restartAttempts += 1;
           setStatus(`Pausado — reiniciando (${restartAttempts}/${MAX_RESTART_ATTEMPTS})...`, "warning");
           clearRestartTimer();
           restartTimer = setTimeout(() => {
-            if (listening && !isRecognizing && !permissionBlocked) {
-              safeStart();
-            }
+            if (listening && !isRecognizing && !permissionBlocked) safeStart();
           }, 400);
         } else {
           listening = false;
@@ -719,6 +715,7 @@
       if (!recognition) return;
       permissionBlocked = false;
       restartAttempts = 0;
+      lastFlowStartTime = Date.now();
       safeStart();
     };
 
@@ -726,9 +723,7 @@
       listening = false;
       clearRestartTimer();
       interimTextEl.textContent = "";
-      if (recognition && isRecognizing) {
-        recognition.stop();
-      }
+      if (recognition && isRecognizing) recognition.stop();
       setStatus("Detenido", "stopped");
     };
 
@@ -748,15 +743,14 @@
         if (!recognition) return;
         permissionBlocked = false;
         restartAttempts = 0;
+        lastFlowStartTime = Date.now();
         safeStart();
       } else if (event.key === "F9") {
         event.preventDefault();
         listening = false;
         clearRestartTimer();
         interimTextEl.textContent = "";
-        if (recognition && isRecognizing) {
-          recognition.stop();
-        }
+        if (recognition && isRecognizing) recognition.stop();
         setStatus("Detenido", "stopped");
       }
     });
@@ -765,10 +759,9 @@
     renderSteps();
 
     window.addEventListener("load", () => {
+      lastFlowStartTime = Date.now();
       if (!recognition) return;
-      setTimeout(() => {
-        safeStart();
-      }, 200);
+      setTimeout(() => safeStart(), 200);
     });
   </script>
 </body>
