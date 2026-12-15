@@ -176,7 +176,7 @@
     const REQUIRED_WORDS = 4;
     const MOVE_DELAY_MS = 7000;
     const AUTO_RESET_ENABLED = true; // Auto-reinicio por apertura contigua (Inbound + Outbound)
-    const AUTO_RESET_COOLDOWN_MS = 60000; // Bájalo a 15000 solo mientras pruebas
+    const AUTO_RESET_COOLDOWN_MS = 60000; // Bajalo a 15000 solo mientras pruebas
     const OPENING_MAX_WORDS = 24;
     const CONFIRM_WINDOW_MS = 3000;
     const DROP_OFF_ONLY_CARRIERS = new Set(["progressive", "geico", "amfam"]);
@@ -194,7 +194,7 @@
         stepNum: 3,
         id: "verification",
         label: "Customer Verification",
-        hint: `Customer's <span class="highlight-req">NAME AND LAST NAME</span> + Vehicle Yr/Make/Model (e.g. 2003 Ford Explorer) + Insurance company<span class="sub-rule">Requiere: Nombre y apellido + Vehículo (año y marca/modelo) para avanzar.</span>`,
+        hint: `Customer's <span class="highlight-req">NAME AND LAST NAME</span> + Vehicle Yr/Make/Model (e.g. 2003 Ford Explorer) + Insurance company<span class="sub-rule">Requiere: Nombre y apellido + Vehiculo (ano y marca/modelo) para avanzar.</span>`,
         keywords: ["speaking", "claim", "vehicle", "year", "make", "model", "insurance", "company", "verify", "name", "last"],
         checkCustom: (cleanText) => {
           const hasFirstAndLastName =
@@ -207,12 +207,12 @@
 
           const matchedParts = [];
           if (hasFirstAndLastName) matchedParts.push("nombre+apellido");
-          if (hasVehicle) matchedParts.push("vehículo");
+          if (hasVehicle) matchedParts.push("vehiculo");
           if (/\b(?:insurance|company|claim)\b/i.test(cleanText)) matchedParts.push("seguro");
 
           return {
             passed: hasFirstAndLastName && hasVehicle,
-            label: matchedParts.length ? matchedParts.join(", ") : "pendiente: nombre+apellido y vehículo"
+            label: matchedParts.length ? matchedParts.join(", ") : "pendiente: nombre+apellido y vehiculo"
           };
         }
       },
@@ -227,13 +227,13 @@
         stepNum: 11,
         id: "dropoff",
         label: "Scheduled Drop Off or Estimate",
-        hint: `I have scheduled you for a Drop off or Estimate on (day/time), with (Service Advisor Name) at Caliber (Center name and give address).<span class="sub-rule">Confirmar 3 datos: <span class="highlight-req">tipo de cita</span>, <span class="highlight-req">nombre del asesor</span> y <span class="highlight-req">dirección del centro</span>.</span>`,
+        hint: `I have scheduled you for a Drop off or Estimate on (day/time), with (Service Advisor Name) at Caliber (Center name and give address).<span class="sub-rule">Confirmar 3 datos: <span class="highlight-req">tipo de cita</span>, <span class="highlight-req">nombre del asesor</span> y <span class="highlight-req">direccion del centro</span>.</span>`,
         keywords: ["schedule", "scheduled", "drop", "off", "estimate", "advisor", "center", "address"]
       },
       { stepNum: 12, id: "adas", label: "Appointment: ADAS", hint: "Remind customer to bring in their vehicle with a full tank of gas and remove all personal belongings, including the trunk. For Electric Vehicles – Bring in their charging cord, key.", keywords: ["full", "tank", "gas", "remove", "personal", "belongings", "trunk", "charging", "cord", "key", "calibration", "electric"] },
-      { stepNum: 13, id: "payment", label: "Payment Options", hint: "If needed, we have a few easy ways to take care of your payment — debit or check is the simplest, credit card works too, and if you’d like more time, we offer financing with Affirm or Klarna so you can spread it out. You can apply for financing at the center if you would like.", keywords: ["payments", "debit", "check", "credit", "card", "financing", "affirm", "klarna"] },
+      { stepNum: 13, id: "payment", label: "Payment Options", hint: "If needed, we have a few easy ways to take care of your payment — debit or check is the simplest, credit card works too, and if you'd like more time, we offer financing with Affirm or Klarna so you can spread it out. You can apply for financing at the center if you would like.", keywords: ["payments", "debit", "check", "credit", "card", "financing", "affirm", "klarna"] },
       { stepNum: 14, id: "contact", label: "Confirm Email and Cell Number", hint: "Confirm email address and cell number of the customer.", keywords: ["email", "address", "cell", "number", "phone"] },
-      { stepNum: 15, id: "email_exp", label: "Email Expectations", hint: "You will be receiving an email with the subject, “Complete Before Your Appointment” that contains: A work authorization, your appointment details, the center address, and a link for directions.", keywords: ["work", "authorization", "details", "directions", "links"] },
+      { stepNum: 15, id: "email_exp", label: "Email Expectations", hint: "You will be receiving an email with the subject, \"Complete Before Your Appointment\" that contains: A work authorization, your appointment details, the center address, and a link for directions.", keywords: ["work", "authorization", "details", "directions", "links"] },
       { stepNum: 16, id: "why_caliber", label: "Why Caliber", hint: "Required phrase: Limited Lifetime Warranty.", keywords: ["required", "phrase", "limited", "lifetime", "warranty", "caliber", "use"] },
       {
         stepNum: 17,
@@ -501,17 +501,17 @@
       const showPresentMandatoryTag = Boolean(s.mandatoryWhenPresent) && !isDone;
       const timingTag = s.timingNote ? `<span class="timing-badge">${s.timingNote}</span>` : "";
       const customStatus = typeof s.checkCustom === "function"
-        ? (matchedByStep.get(s.id + "__custom") || "pendiente: nombre+apellido y vehículo")
+        ? (matchedByStep.get(s.id + "__custom") || "pendiente: nombre+apellido y vehiculo")
         : null;
       const progressText = customStatus
-        ? `Validación: ${customStatus}${foundWords.length ? ` · Palabras: ${foundWords.join(", ")}` : ""}`
+        ? `Validacion: ${customStatus}${foundWords.length ? ` · Palabras: ${foundWords.join(", ")}` : ""}`
         : `Coincidencias: ${Math.min(foundWords.length, threshold)}/${threshold} palabras${foundWords.length ? ` (${foundWords.join(", ")})` : ""}`;
 
       const div = document.createElement("div");
       div.className = "step" + (isDone ? " done" : "") + (isImportantPending ? " important" : "");
       div.onclick = () => toggleStepManual(s.id);
       div.innerHTML = `
-        <div class="title">${isDone ? "✅" : "⬜"} ${s.title}${s.important ? `<span class="important-badge">Clave</span>` : ""}${showOutboundMandatoryTag ? `<span class="mandatory-badge">0% si se omite en Outbound</span>` : ""}${showPresentMandatoryTag ? `<span class="mandatory-badge">Obligatorio · 0% si se omite</span>` : ""}${timingTag}${isPendingMove ? " · (se moverá en 7s)" : ""}</div>
+        <div class="title">${isDone ? "✅" : "⬜"} ${s.title}${s.important ? `<span class="important-badge">Clave</span>` : ""}${showOutboundMandatoryTag ? `<span class="mandatory-badge">0% si se omite en Outbound</span>` : ""}${showPresentMandatoryTag ? `<span class="mandatory-badge">Obligatorio · 0% si se omite</span>` : ""}${timingTag}${isPendingMove ? " · (se movera en 7s)" : ""}</div>
         <div class="phrase">${s.hint}</div>
         <div class="progress-tag">${progressText} · Clic para ${isDone ? "desmarcar" : "marcar y mover al final"}</div>
       `;
@@ -571,9 +571,7 @@
           clean
         );
 
-      if (!outboundOpening && !inboundOpening) return false;
-
-      return clean.split(" ").length <= OPENING_MAX_WORDS;
+      return outboundOpening || inboundOpening;
     }
 
     function isNewCallOpening(segmentText) {
@@ -607,6 +605,7 @@
       lastAutoResetSignature = openingPiece.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().slice(0, 60);
 
       resetFlowState({ keepTranscript: false });
+      prevFinalPiece = "";
       accumulatedTranscript = openingPiece.trim() + " ";
       finalTextEl.textContent = accumulatedTranscript;
       interimTextEl.textContent = "";
