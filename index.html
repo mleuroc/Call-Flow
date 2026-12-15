@@ -44,6 +44,7 @@
 
     .controls { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
     button { padding: 10px 14px; border: 0; border-radius: 6px; cursor: pointer; font-weight: bold; }
+    #newCallBtn { background: #2563eb; color: #fff; }
     #startBtn { background: #16a34a; color: #fff; }
     #stopBtn { background: #dc2626; color: #fff; }
     #resetBtn { background: #334155; color: #fff; }
@@ -153,9 +154,10 @@
   </div>
 
   <div class="controls">
-    <button id="startBtn">Iniciar escucha (F8)</button>
-    <button id="stopBtn">Detener (F9)</button>
-    <button id="resetBtn">Reiniciar</button>
+    <button id="newCallBtn" type="button">Nueva llamada</button>
+    <button id="startBtn" type="button">Iniciar escucha (F8)</button>
+    <button id="stopBtn" type="button">Detener (F9)</button>
+    <button id="resetBtn" type="button">Reiniciar</button>
     <span id="statusBadge" class="status-stopped">Estado: Inactivo</span>
     <span id="doneCounter">Completados: 0 / 18</span>
   </div>
@@ -173,7 +175,9 @@
   <script>
     const REQUIRED_WORDS = 4;
     const MOVE_DELAY_MS = 7000;
-    const AUTO_RESET_COOLDOWN_MS = 40000; // 1 minuto mínimo desde el último reinicio/inicio
+    const AUTO_RESET_ENABLED = false; // Apagado por defecto para llamadas seguidas
+    const AUTO_RESET_COOLDOWN_MS = 60000; // 1 minuto mínimo desde el último reinicio/inicio
+    const CONFIRM_WINDOW_MS = 3000;
     const DROP_OFF_ONLY_CARRIERS = new Set(["progressive", "geico", "amfam"]);
     const CARRIER_LABELS = {
       progressive: "Progressive",
@@ -319,6 +323,8 @@
     let lastAutoResetAt = 0;
     let lastAutoResetSignature = "";
     let bannerTimer = null;
+    let pendingNewCallConfirm = false;
+    let confirmTimer = null;
 
     function showAutoResetBanner(message) {
       autoResetBanner.textContent = message;
@@ -546,12 +552,15 @@
     function isNewCallOpening(segmentText) {
       const clean = segmentText.toLowerCase().replace(/\s+/g, " ").trim();
       if (!clean) return false;
+      const hasGreeting = /\b(?:hello|hi|good morning|good afternoon|good evening)\b/i.test(clean);
       const hasCaliber = /\bcaliber(\s+collision)?\b/i.test(clean);
-      const hasIntro = /\b(?:my name is|this is|i am|i'm|calling from|calling with|speaking from)\b/i.test(clean);
-      return hasCaliber && hasIntro;
+      const hasIntro = /\b(?:my name is|this is|i'm calling from|calling from)\b/i.test(clean);
+      return hasCaliber && hasIntro && (hasGreeting || completed.size >= Math.max(1, activeSteps.length - 2));
     }
 
     function shouldAutoResetForNewCall(segmentText) {
+      if (!AUTO_RESET_ENABLED) return false;
+      if (completed.size < Math.max(1, activeSteps.length - 2)) return false;
       if (!isNewCallOpening(segmentText)) return false;
 
       const now = Date.now();
@@ -577,8 +586,35 @@
       interimTextEl.textContent = "";
 
       setStatus("Escuchando (nueva llamada)", "listening");
-      showAutoResetBanner("Nueva llamada detectada por Paso 1 (tras 1 min) — checklist reiniciado.");
+      showAutoResetBanner("Nueva llamada detectada al cierre — checklist reiniciado.");
       checkText(accumulatedTranscript);
+    }
+
+    function startNewCall({ force = false } = {}) {
+      const inMidCall = completed.size >= 3 && completed.size < activeSteps.length - 1;
+
+      if (!force && inMidCall && !pendingNewCallConfirm) {
+        pendingNewCallConfirm = true;
+        showAutoResetBanner("Llamada en curso: pulsa 'Nueva llamada' otra vez en 3s para limpiar.");
+        clearTimeout(confirmTimer);
+        confirmTimer = setTimeout(() => {
+          pendingNewCallConfirm = false;
+        }, CONFIRM_WINDOW_MS);
+        return;
+      }
+
+      pendingNewCallConfirm = false;
+      clearTimeout(confirmTimer);
+      resetFlowState({ keepTranscript: false });
+
+      permissionBlocked = false;
+      restartAttempts = 0;
+      lastFlowStartTime = Date.now();
+
+      if (recognition && !isRecognizing) {
+        safeStart();
+      }
+      showAutoResetBanner("Lista para la siguiente llamada.");
     }
 
     function updateDirectionBadge(direction) {
@@ -745,6 +781,8 @@
       };
     }
 
+    document.getElementById("newCallBtn").onclick = () => startNewCall({ force: false });
+
     document.getElementById("startBtn").onclick = () => {
       if (!recognition) return;
       permissionBlocked = false;
@@ -762,7 +800,7 @@
     };
 
     document.getElementById("resetBtn").onclick = () => {
-      resetFlowState({ keepTranscript: false });
+      startNewCall({ force: true });
     };
 
     document.addEventListener("keydown", (event) => {
@@ -775,10 +813,14 @@
       } else if (event.key === "F8") {
         event.preventDefault();
         if (!recognition) return;
-        permissionBlocked = false;
-        restartAttempts = 0;
-        lastFlowStartTime = Date.now();
-        safeStart();
+        if (listening || isRecognizing) {
+          startNewCall({ force: false });
+        } else {
+          permissionBlocked = false;
+          restartAttempts = 0;
+          lastFlowStartTime = Date.now();
+          safeStart();
+        }
       } else if (event.key === "F9") {
         event.preventDefault();
         listening = false;
