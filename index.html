@@ -47,7 +47,6 @@
     #newCallBtn { background: #2563eb; color: #fff; }
     #startBtn { background: #16a34a; color: #fff; }
     #stopBtn { background: #dc2626; color: #fff; }
-    #resetBtn { background: #334155; color: #fff; }
 
     #statusBadge, #doneCounter {
       font-size: 13px;
@@ -157,7 +156,6 @@
     <button id="newCallBtn" type="button">Nueva llamada</button>
     <button id="startBtn" type="button">Iniciar escucha (F8)</button>
     <button id="stopBtn" type="button">Detener (F9)</button>
-    <button id="resetBtn" type="button">Reiniciar</button>
     <span id="statusBadge" class="status-stopped">Estado: Inactivo</span>
     <span id="doneCounter">Completados: 0 / 18</span>
   </div>
@@ -825,10 +823,6 @@
       setStatus("Detenido", "stopped");
     };
 
-    document.getElementById("resetBtn").onclick = () => {
-      startNewCall({ force: true });
-    };
-
     document.addEventListener("keydown", (event) => {
       const tag = document.activeElement && document.activeElement.tagName;
       const isTypingField = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
@@ -849,11 +843,7 @@
         }
       } else if (event.key === "F9") {
         event.preventDefault();
-        listening = false;
-        clearRestartTimer();
-        interimTextEl.textContent = "";
-        if (recognition && isRecognizing) recognition.stop();
-        setStatus("Detenido", "stopped");
+        startNewCall({ force: false });
       }
     });
 
