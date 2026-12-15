@@ -175,7 +175,7 @@
   <script>
     const REQUIRED_WORDS = 4;
     const MOVE_DELAY_MS = 7000;
-    const AUTO_RESET_ENABLED = true; // Auto-reinicio por apertura contigua
+    const AUTO_RESET_ENABLED = true; // Auto-reinicio por apertura contigua (Inbound + Outbound)
     const AUTO_RESET_COOLDOWN_MS = 60000; // 1 minuto mínimo desde el último reinicio/inicio
     const OPENING_MAX_WORDS = 16;
     const CONFIRM_WINDOW_MS = 3000;
@@ -559,12 +559,17 @@
 
       if (!clean) return false;
 
-      const contiguousOpening =
+      const outboundOpening =
         /\b(?:my name is|name is|this is|i am|i'm)\s+(?:[a-z']+\s+){0,3}(?:with|from)\s+caliber(?:\s+col+is+ion)?\b/i.test(
           clean
         );
 
-      if (!contiguousOpening) return false;
+      const inboundOpening =
+        /\bthank you for calling\b(?:\s+[a-z']+){0,4}\s+\b(?:my name is|name is|this is|i am|i'm)\b/i.test(
+          clean
+        );
+
+      if (!outboundOpening && !inboundOpening) return false;
 
       return clean.split(" ").length <= OPENING_MAX_WORDS;
     }
