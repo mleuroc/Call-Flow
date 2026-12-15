@@ -176,8 +176,8 @@
     const REQUIRED_WORDS = 4;
     const MOVE_DELAY_MS = 7000;
     const AUTO_RESET_ENABLED = true; // Auto-reinicio por apertura contigua (Inbound + Outbound)
-    const AUTO_RESET_COOLDOWN_MS = 60000; // 1 minuto mínimo desde el último reinicio/inicio
-    const OPENING_MAX_WORDS = 16;
+    const AUTO_RESET_COOLDOWN_MS = 60000; // Bájalo a 15000 solo mientras pruebas
+    const OPENING_MAX_WORDS = 24;
     const CONFIRM_WINDOW_MS = 3000;
     const DROP_OFF_ONLY_CARRIERS = new Set(["progressive", "geico", "amfam"]);
     const CARRIER_LABELS = {
@@ -320,6 +320,7 @@
     const autoResetBanner = document.getElementById("autoResetBanner");
 
     let accumulatedTranscript = "";
+    let prevFinalPiece = "";
     let lastFlowStartTime = Date.now();
     let lastAutoResetAt = 0;
     let lastAutoResetSignature = "";
@@ -540,6 +541,7 @@
       completed.clear();
       settled.clear();
       matchedByStep.clear();
+      prevFinalPiece = "";
       lastFlowStartTime = Date.now();
       if (!keepTranscript) {
         accumulatedTranscript = "";
@@ -550,7 +552,7 @@
       if (keepTranscript && accumulatedTranscript) checkText(accumulatedTranscript);
     }
 
-    function isNewCallOpening(segmentText) {
+    function matchesOpeningPattern(segmentText) {
       const clean = segmentText
         .toLowerCase()
         .replace(/[^a-z0-9'\s]/g, " ")
@@ -565,13 +567,22 @@
         );
 
       const inboundOpening =
-        /\bthank you for calling\b(?:\s+[a-z']+){0,4}\s+\b(?:my name is|name is|this is|i am|i'm)\b/i.test(
+        /\bthank you (?:for|fo) calling\b(?:\s+[a-z']+){0,8}\s+\b(?:my name is|name is|this is|i am|i'm)\b/i.test(
           clean
         );
 
       if (!outboundOpening && !inboundOpening) return false;
 
       return clean.split(" ").length <= OPENING_MAX_WORDS;
+    }
+
+    function isNewCallOpening(segmentText) {
+      if (matchesOpeningPattern(segmentText)) return true;
+      if (prevFinalPiece) {
+        const combined = `${prevFinalPiece} ${segmentText}`;
+        if (matchesOpeningPattern(combined)) return true;
+      }
+      return false;
     }
 
     function shouldAutoResetForNewCall(segmentText) {
@@ -747,6 +758,7 @@
               triggerAutoResetForNewCall(piece);
               continue;
             }
+            prevFinalPiece = piece;
             accumulatedTranscript += piece + " ";
           } else {
             interim += piece;
