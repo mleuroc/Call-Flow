@@ -525,6 +525,7 @@
 
     function syncAppointmentOptions() {
       const carrier = carrierSelect.value;
+      const previousValue = apptSelect.value;
       const isProgressive = carrier === "progressive";
       const isDropOffOnly = DROP_OFF_ONLY_CARRIERS.has(carrier);
 
@@ -551,7 +552,9 @@
       }
 
       const validValues = Array.from(apptSelect.options).map((o) => o.value);
-      if (!validValues.includes(apptSelect.value)) {
+      if (validValues.includes(previousValue)) {
+        apptSelect.value = previousValue;
+      } else {
         apptSelect.value = validValues.includes("dropoff") ? "dropoff" : validValues[0];
       }
     }
