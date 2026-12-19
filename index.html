@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>Call Flow Auto-Check (Flows)</title>
+  <title>Call Flow Auto-Check (Flows + Tow)</title>
   <style>
     body { font-family: Arial, sans-serif; margin: 20px; background: #14171c; color: #f1f5f9; }
     .top-bar { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
@@ -57,31 +57,10 @@
       transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
     }
 
-    #doneCounter {
-      background: #1e293b;
-      border-color: #334155;
-      color: #cbd5e1;
-    }
-
-    /* Colores de retentiva visual para Estado */
-    #statusBadge.status-listening {
-      background: #14532d;
-      border-color: #22c55e;
-      color: #dcfce7;
-      box-shadow: 0 0 10px rgba(34, 197, 94, 0.35);
-    }
-    #statusBadge.status-warning {
-      background: #7c2d12;
-      border-color: #f97316;
-      color: #ffedd5;
-      box-shadow: 0 0 10px rgba(249, 115, 22, 0.3);
-    }
-    #statusBadge.status-stopped {
-      background: #7f1d1d;
-      border-color: #ef4444;
-      color: #fee2e2;
-      box-shadow: 0 0 12px rgba(239, 68, 68, 0.4);
-    }
+    #doneCounter { background: #1e293b; border-color: #334155; color: #cbd5e1; }
+    #statusBadge.status-listening { background: #14532d; border-color: #22c55e; color: #dcfce7; box-shadow: 0 0 10px rgba(34, 197, 94, 0.35); }
+    #statusBadge.status-warning { background: #7c2d12; border-color: #f97316; color: #ffedd5; box-shadow: 0 0 10px rgba(249, 115, 22, 0.3); }
+    #statusBadge.status-stopped { background: #7f1d1d; border-color: #ef4444; color: #fee2e2; box-shadow: 0 0 12px rgba(239, 68, 68, 0.4); }
 
     #autoResetBanner {
       display: none;
@@ -148,6 +127,8 @@
       <select id="apptSelect" class="flow-select">
         <option value="dropoff">Drop Off</option>
         <option value="estimate">Estimate</option>
+        <option value="tow_home">Tow — Vehicle at Home</option>
+        <option value="tow_yard">Tow — Yard / Storage</option>
       </select>
     </div>
   </div>
@@ -161,7 +142,6 @@
   </div>
 
   <div id="autoResetBanner"></div>
-
   <div id="stepsList"></div>
 
   <div id="transcriptBox">
@@ -173,9 +153,8 @@
   <script>
     const REQUIRED_WORDS = 4;
     const MOVE_DELAY_MS = 7000;
-    const AUTO_RESET_ENABLED = true; // Auto-reinicio por apertura contigua (Inbound + Outbound)
-    const AUTO_RESET_COOLDOWN_MS = 50000; // Bajalo a 15000 solo mientras pruebas
-    const OPENING_MAX_WORDS = 24;
+    const AUTO_RESET_ENABLED = true;
+    const AUTO_RESET_COOLDOWN_MS = 50000;
     const CONFIRM_WINDOW_MS = 3000;
     const DROP_OFF_ONLY_CARRIERS = new Set(["progressive", "geico", "amfam"]);
     const CARRIER_LABELS = {
@@ -186,19 +165,18 @@
     };
 
     const BASE_STEPS = [
-      { stepNum: 1, id: "opening", label: "Call Opening: ", hint: "Hello, my name is [Your Name] with Caliber Collision.", keywords: ["hello", "my", "is", "name", "caliber", "collision", "outbound"] },
+      { stepNum: 1, id: "opening", label: "Call Opening", hint: "Hello, my name is [Your Name] with Caliber Collision.", keywords: ["hello", "my", "is", "name", "caliber", "collision", "outbound"] },
       { stepNum: 2, id: "disclosure", label: "Recorded Line Disclosure", important: true, mandatoryOutbound: true, hint: "This call is being recorded AND TRANSCRIBED for training and quality assurance.", keywords: ["call", "recorded", "transcribed", "training", "quality", "assurance"] },
       {
         stepNum: 3,
         id: "verification",
         label: "Customer Verification",
-        hint: `Customer's <span class="highlight-req">NAME AND LAST NAME</span> + Vehicle Yr/Make/Model (e.g. 2003 Ford Explorer) + Insurance company<span class="sub-rule">Requiere: Nombre y apellido + Vehiculo (ano y marca/modelo) para avanzar.</span>`,
+        hint: `Customer's <span class="highlight-req">NAME AND LAST NAME</span> + Vehicle Yr/Make/Model + Insurance company<span class="sub-rule">Requiere: Nombre y apellido + Vehiculo (ano y marca/modelo) para avanzar.</span>`,
         keywords: ["speaking", "claim", "vehicle", "year", "make", "model", "insurance", "company", "verify", "name", "last"],
         checkCustom: (cleanText) => {
           const hasFirstAndLastName =
             /\b(?:my name is|i am|i'm|this is|full name is|name is|last name is|speaking with|verifying)\s+[a-z]{2,}\s+[a-z]{2,}\b/i.test(cleanText) ||
             (/\b(?:first and last name|name and last name|full name|last name)\b/i.test(cleanText) && /\b[a-z]{2,}\s+[a-z]{2,}\b/i.test(cleanText));
-
           const hasVehicleYear = /\b(?:19[89]\d|20[0-2]\d)\b/.test(cleanText) || /\btwo thousand\b/i.test(cleanText);
           const hasVehicleMakeOrRef = /\b(?:vehicle|car|suv|truck|year|make|model|ford|explorer|chevy|chevrolet|toyota|honda|nissan|hyundai|kia|subaru|mazda|jeep|dodge|ram|gmc|bmw|audi|mercedes|lexus|acura|volkswagen|volvo|tesla|f-?150|camry|civic|accord|rav4|cr-?v|altima|silverado|tahoe|escape)\b/i.test(cleanText);
           const hasVehicle = hasVehicleYear && hasVehicleMakeOrRef;
@@ -207,11 +185,7 @@
           if (hasFirstAndLastName) matchedParts.push("nombre+apellido");
           if (hasVehicle) matchedParts.push("vehiculo");
           if (/\b(?:insurance|company|claim)\b/i.test(cleanText)) matchedParts.push("seguro");
-
-          return {
-            passed: hasFirstAndLastName && hasVehicle,
-            label: matchedParts.length ? matchedParts.join(", ") : "pendiente: nombre+apellido y vehiculo"
-          };
+          return { passed: hasFirstAndLastName && hasVehicle, label: matchedParts.length ? matchedParts.join(", ") : "pendiente: nombre+apellido y vehiculo" };
         }
       },
       { stepNum: 4, id: "empathy", label: "Empathy", hint: "Is everyone okay after the accident/incident?", keywords: ["everyone", "okay", "after", "accident", "incident", "hope", "alright", "everything"] },
@@ -221,38 +195,44 @@
       { stepNum: 8, id: "state", label: "Verify State", hint: "Verify which state repairs are being handled in.", keywords: ["you", "state", "of", "located"] },
       { stepNum: 9, id: "rental", label: "Rental", hint: "Confirm if the customer will need a rental vehicle.", keywords: ["rental", "vehicle", "is", "you"] },
       { stepNum: 10, id: "scheduling", label: "Center Scheduling", hint: "Confirm appointment type, check shop calendar availability, and schedule.", keywords: ["a.m.", "p.m.", "confirm", "appointment", "type", "check", "shop", "calendar", "availability", "schedule", "available", "rescheduling", "time", "day"] },
-      {
-        stepNum: 11,
-        id: "dropoff",
-        label: "Scheduled Drop Off or Estimate",
-        hint: `I have scheduled you for a Drop off or Estimate on (day/time), with (Service Advisor Name) at Caliber (Center name and give address).<span class="sub-rule">Confirmar 3 datos: <span class="highlight-req">tipo de cita</span>, <span class="highlight-req">nombre del asesor</span> y <span class="highlight-req">direccion del centro</span>.</span>`,
-        keywords: ["schedule", "scheduled", "drop", "off", "estimate", "advisor", "center", "address"]
-      },
-      { stepNum: 12, id: "adas", label: "Appointment: ADAS", hint: "Remind customer to bring in their vehicle with a full tank of gas and remove all personal belongings, including the trunk. For Electric Vehicles – Bring in their charging cord, key.", keywords: ["full", "tank", "gas", "remove", "personal", "belongings", "trunk", "charging", "cord", "key", "calibration", "electric"] },
-      { stepNum: 13, id: "payment", label: "Payment Options", hint: "If needed, we have a few easy ways to take care of your payment — debit or check is the simplest, credit card works too, and if you'd like more time, we offer financing with Affirm or Klarna so you can spread it out. You can apply for financing at the center if you would like.", keywords: ["payments", "debit", "check", "credit", "card", "financing", "affirm", "klarna"] },
+      { stepNum: 11, id: "dropoff", label: "Scheduled Drop Off or Estimate", hint: "Confirm appointment type, advisor name, and center address.", keywords: ["schedule", "scheduled", "drop", "off", "estimate", "advisor", "center", "address"] },
+      { stepNum: 12, id: "adas", label: "Appointment: ADAS", hint: "Full tank of gas, personal belongings, EV charging cord/key.", keywords: ["full", "tank", "gas", "remove", "personal", "belongings", "trunk", "charging", "cord", "key", "calibration", "electric"] },
+      { stepNum: 13, id: "payment", label: "Payment Options", hint: "Debit/check, credit card, Affirm or Klarna financing.", keywords: ["payments", "debit", "check", "credit", "card", "financing", "affirm", "klarna"] },
       { stepNum: 14, id: "contact", label: "Confirm Email and Cell Number", hint: "Confirm email address and cell number of the customer.", keywords: ["email", "address", "cell", "number", "phone"] },
-      { stepNum: 15, id: "email_exp", label: "Email Expectations", hint: "You will be receiving an email with the subject, \"Complete Before Your Appointment\" that contains: A work authorization, your appointment details, the center address, and a link for directions.", keywords: ["work", "authorization", "details", "directions", "links"] },
+      { stepNum: 15, id: "email_exp", label: "Email Expectations", hint: "Complete Before Your Appointment email details.", keywords: ["work", "authorization", "details", "directions", "links"] },
       { stepNum: 16, id: "why_caliber", label: "Why Caliber", hint: "Required phrase: Limited Lifetime Warranty.", keywords: ["required", "phrase", "limited", "lifetime", "warranty", "caliber", "use"] },
-      {
-        stepNum: 17,
-        id: "glass",
-        label: "Glass Referral",
-        timingNote: "Al final de la llamada · No con Damages",
-        hint: "Do you have any glass chips or cracks which are separate from the collision?<span class=\"sub-rule\">Recuerda: Mencionar Glass siempre al finalizar la llamada, nunca junto con Damages.</span>",
-        keywords: ["any", "glass", "chips", "cracks", "separate", "from"]
-      },
-      { stepNum: 18, id: "assistance", label: "Further Assistance", hint: "Anything else I can help with? Thank for trusting/choosing Caliber.", keywords: ["anything", "else", "help", "trusting", "choosing"] }
+      { stepNum: 17, id: "glass", label: "Glass Referral", timingNote: "Al final de la llamada · No con Damages", hint: "Any glass chips or cracks separate from the collision?", keywords: ["any", "glass", "chips", "cracks", "separate", "from"] },
+      { stepNum: 18, id: "assistance", label: "Further Assistance", hint: "Anything else I can help with? Thank for trusting/choosing Caliber.", keywords: ["anything", "else", "help", "trusting", "choosing"] },
+
+      // Pasos nuevos exclusivos de Tow (reutilizando 8=state, 13=payment, 14=contact, 16=why_caliber, 17=glass, 18=assistance)
+      { stepNum: 19, id: "tow_home_location", label: "Tow: Home", hint: "Is your vehicle in the driveway, garage or street?", keywords: ["driveway", "garage", "street", "home", "vehicle"] },
+      { stepNum: 20, id: "tow_home_guidelines", label: "Tow: Home Guideline Questions", hint: "Neutral, tires intact, fluids leaking, steering locked, keys available.", keywords: ["neutral", "tires", "intact", "fluids", "leaking", "steering", "locked", "keys", "available"] },
+      { stepNum: 21, id: "tow_yard_guidelines", label: "Tow: Vehicle at Yard/Storage Guideline Questions", hint: "Release, availability of keys, tow charges (conference call if needed).", keywords: ["release", "keys", "tow", "charges", "yard", "storage", "conference"] },
+      { stepNum: 22, id: "tow_expectations", label: "Tow: Set expectations", hint: "Once the vehicle arrives at the center, the shop will call regarding next steps.", keywords: ["arrives", "center", "shop", "call", "repair", "process", "next", "steps"] }
     ];
 
-    function buildFlowSteps(excludedStepNums) {
-      const excluded = new Set(excludedStepNums);
-      return BASE_STEPS
-        .filter((s) => !excluded.has(s.stepNum))
+    function buildOrderedSteps(stepOrder) {
+      const byNum = new Map(BASE_STEPS.map((s) => [s.stepNum, s]));
+      return stepOrder
+        .map((num) => byNum.get(num))
+        .filter(Boolean)
         .map((s, idx) => ({
           ...s,
           displayNum: idx + 1,
           title: `${idx + 1}. ${s.label}`
         }));
+    }
+
+    function buildTowFlows() {
+      const baseTowHome = [1, 3, 4, 5, 7, 9, 8, 19, 20, 22, 13, 14, 16, 17, 18];
+      const baseTowYard = [1, 3, 4, 5, 7, 9, 8, 21, 22, 13, 14, 16, 17, 18];
+
+      return {
+        outbound_tow_home: { direction: "outbound", carrier: "tow", label: "Outbound Tow — Vehicle at Home", steps: buildOrderedSteps([1, 2, ...baseTowHome.slice(1)]) },
+        inbound_tow_home:  { direction: "inbound",  carrier: "tow", label: "Inbound Tow — Vehicle at Home",  steps: buildOrderedSteps(baseTowHome) },
+        outbound_tow_yard: { direction: "outbound", carrier: "tow", label: "Outbound Tow — Yard / Storage",   steps: buildOrderedSteps([1, 2, ...baseTowYard.slice(1)]) },
+        inbound_tow_yard:  { direction: "inbound",  carrier: "tow", label: "Inbound Tow — Yard / Storage",    steps: buildOrderedSteps(baseTowYard) }
+      };
     }
 
     function buildFlows() {
@@ -264,11 +244,9 @@
       directions.forEach((direction) => {
         carriers.forEach((carrier) => {
           appointments.forEach((appt) => {
-            if (appt === "estimate" && DROP_OFF_ONLY_CARRIERS.has(carrier)) {
-              return;
-            }
+            if (appt === "estimate" && DROP_OFF_ONLY_CARRIERS.has(carrier)) return;
 
-            const excluded = [];
+            const excluded = [19, 20, 21, 22];
             if (direction === "inbound") excluded.push(2);
             if (carrier === "general" || carrier === "geico" || carrier === "amfam") excluded.push(6);
             if (appt === "estimate") excluded.push(9, 12);
@@ -277,17 +255,21 @@
             const apptLabel = appt === "dropoff" ? "Drop Off" : "Estimate";
             const key = `${direction}_${carrier}_${appt}`;
 
+            const orderedNums = BASE_STEPS
+              .map((s) => s.stepNum)
+              .filter((n) => !excluded.includes(n));
+
             flows[key] = {
               direction,
               carrier,
               label: `${dirLabel} ${CARRIER_LABELS[carrier]} ${apptLabel}`,
-              steps: buildFlowSteps(excluded)
+              steps: buildOrderedSteps(orderedNums)
             };
           });
         });
       });
 
-      return flows;
+      return { ...flows, ...buildTowFlows() };
     }
 
     const FLOWS = buildFlows();
@@ -330,51 +312,29 @@
       autoResetBanner.textContent = message;
       autoResetBanner.style.display = "block";
       if (bannerTimer) clearTimeout(bannerTimer);
-      bannerTimer = setTimeout(() => {
-        autoResetBanner.style.display = "none";
-      }, 6000);
+      bannerTimer = setTimeout(() => { autoResetBanner.style.display = "none"; }, 6000);
     }
 
-    function escapeRegex(str) {
-      return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    }
+    function escapeRegex(str) { return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
 
     function normalizeWordPool(keywords) {
       const words = new Set();
       keywords.forEach((entry) => {
-        entry
-          .toLowerCase()
-          .split(/[^a-z0-9]+/g)
-          .map((w) => w.trim())
-          .filter((w) => w.length >= 2)
-          .forEach((w) => words.add(w));
+        entry.toLowerCase().split(/[^a-z0-9]+/g).map((w) => w.trim()).filter((w) => w.length >= 2).forEach((w) => words.add(w));
       });
       return Array.from(words);
     }
 
-    function getStepThreshold(step) {
-      const pool = normalizeWordPool(step.keywords);
-      return Math.min(REQUIRED_WORDS, pool.length);
-    }
+    function getStepThreshold(step) { return Math.min(REQUIRED_WORDS, normalizeWordPool(step.keywords).length); }
 
     function evaluateStepMatches(step, cleanText) {
-      const pool = normalizeWordPool(step.keywords);
-      const found = [];
-      pool.forEach((word) => {
-        const regex = new RegExp(`\\b${escapeRegex(word)}\\b`, "i");
-        if (regex.test(cleanText)) {
-          found.push(word);
-        }
-      });
-      return found;
+      return normalizeWordPool(step.keywords).filter((word) => new RegExp(`\\b${escapeRegex(word)}\\b`, "i").test(cleanText));
     }
 
     function setStatus(text, tone = "stopped") {
       statusBadge.textContent = "Estado: " + text;
       statusBadge.classList.remove("status-listening", "status-warning", "status-stopped");
-      if (tone === "listening") statusBadge.classList.add("status-listening");
-      else if (tone === "warning") statusBadge.classList.add("status-warning");
-      else statusBadge.classList.add("status-stopped");
+      statusBadge.classList.add(tone === "listening" ? "status-listening" : tone === "warning" ? "status-warning" : "status-stopped");
     }
 
     function getPercentageScaleStyles(pct) {
@@ -382,14 +342,10 @@
       let r, g, b;
       if (clamped <= 50) {
         const t = clamped / 50;
-        r = 220;
-        g = Math.round(38 + (175 - 38) * t);
-        b = Math.round(38 + (11 - 38) * t);
+        r = 220; g = Math.round(38 + (175 - 38) * t); b = Math.round(38 + (11 - 38) * t);
       } else {
         const t = (clamped - 50) / 50;
-        r = Math.round(220 + (22 - 220) * t);
-        g = Math.round(175 + (163 - 175) * t);
-        b = Math.round(11 + (74 - 11) * t);
+        r = Math.round(220 + (22 - 220) * t); g = Math.round(175 + (163 - 175) * t); b = Math.round(11 + (74 - 11) * t);
       }
       return {
         backgroundColor: `rgba(${r}, ${g}, ${b}, 0.28)`,
@@ -416,10 +372,7 @@
       topPercentBadge.textContent = `${finalPct}%`;
 
       const styles = getPercentageScaleStyles(finalPct);
-      topPercentBadge.style.backgroundColor = styles.backgroundColor;
-      topPercentBadge.style.borderColor = styles.borderColor;
-      topPercentBadge.style.color = styles.color;
-      topPercentBadge.style.boxShadow = styles.boxShadow;
+      Object.assign(topPercentBadge.style, styles);
 
       if (isOutbound && hasStep2) {
         topStep2Alert.style.display = "inline-block";
@@ -438,55 +391,25 @@
       }
     }
 
-    function clearAllMoveTimers() {
-      moveTimers.forEach((timer) => clearTimeout(timer));
-      moveTimers.clear();
-    }
-
-    function clearMoveTimer(id) {
-      const timer = moveTimers.get(id);
-      if (timer) {
-        clearTimeout(timer);
-        moveTimers.delete(id);
-      }
-    }
+    function clearAllMoveTimers() { moveTimers.forEach((t) => clearTimeout(t)); moveTimers.clear(); }
+    function clearMoveTimer(id) { const t = moveTimers.get(id); if (t) { clearTimeout(t); moveTimers.delete(id); } }
 
     function scheduleMoveToBottom(id) {
       clearMoveTimer(id);
       const timer = setTimeout(() => {
         moveTimers.delete(id);
-        if (completed.has(id)) {
-          settled.add(id);
-          renderSteps();
-        }
+        if (completed.has(id)) { settled.add(id); renderSteps(); }
       }, MOVE_DELAY_MS);
       moveTimers.set(id, timer);
     }
 
-    function markStepCompleted(id) {
-      if (!completed.has(id)) completed.add(id);
-      settled.delete(id);
-      scheduleMoveToBottom(id);
-    }
-
-    function unmarkStepCompleted(id) {
-      clearMoveTimer(id);
-      completed.delete(id);
-      settled.delete(id);
-    }
-
-    function toggleStepManual(id) {
-      if (completed.has(id)) unmarkStepCompleted(id);
-      else markStepCompleted(id);
-      renderSteps();
-    }
+    function markStepCompleted(id) { if (!completed.has(id)) completed.add(id); settled.delete(id); scheduleMoveToBottom(id); }
+    function unmarkStepCompleted(id) { clearMoveTimer(id); completed.delete(id); settled.delete(id); }
+    function toggleStepManual(id) { completed.has(id) ? unmarkStepCompleted(id) : markStepCompleted(id); renderSteps(); }
 
     function completeCurrentStep() {
       const currentStep = activeSteps.find((s) => !completed.has(s.id));
-      if (currentStep) {
-        markStepCompleted(currentStep.id);
-        renderSteps();
-      }
+      if (currentStep) { markStepCompleted(currentStep.id); renderSteps(); }
     }
 
     function createStepCard(s, isDone) {
@@ -498,9 +421,7 @@
       const showOutboundMandatoryTag = Boolean(s.mandatoryOutbound) && isOutbound && !isDone;
       const showPresentMandatoryTag = Boolean(s.mandatoryWhenPresent) && !isDone;
       const timingTag = s.timingNote ? `<span class="timing-badge">${s.timingNote}</span>` : "";
-      const customStatus = typeof s.checkCustom === "function"
-        ? (matchedByStep.get(s.id + "__custom") || "pendiente: nombre+apellido y vehiculo")
-        : null;
+      const customStatus = typeof s.checkCustom === "function" ? (matchedByStep.get(s.id + "__custom") || "pendiente: nombre+apellido y vehiculo") : null;
       const progressText = customStatus
         ? `Validacion: ${customStatus}${foundWords.length ? ` · Palabras: ${foundWords.join(", ")}` : ""}`
         : `Coincidencias: ${Math.min(foundWords.length, threshold)}/${threshold} palabras${foundWords.length ? ` (${foundWords.join(", ")})` : ""}`;
@@ -524,7 +445,6 @@
       const doneSteps = activeSteps.filter((s) => settled.has(s.id));
 
       upperSteps.forEach((s) => stepsContainer.appendChild(createStepCard(s, completed.has(s.id))));
-
       if (doneSteps.length > 0) {
         const divider = document.createElement("div");
         divider.className = "section-divider";
@@ -536,78 +456,42 @@
 
     function resetFlowState({ keepTranscript = false } = {}) {
       clearAllMoveTimers();
-      completed.clear();
-      settled.clear();
-      matchedByStep.clear();
-      prevFinalPiece = "";
-      lastFlowStartTime = Date.now();
-      if (!keepTranscript) {
-        accumulatedTranscript = "";
-        finalTextEl.textContent = "";
-        interimTextEl.textContent = "";
-      }
+      completed.clear(); settled.clear(); matchedByStep.clear();
+      prevFinalPiece = ""; lastFlowStartTime = Date.now();
+      if (!keepTranscript) { accumulatedTranscript = ""; finalTextEl.textContent = ""; interimTextEl.textContent = ""; }
       renderSteps();
       if (keepTranscript && accumulatedTranscript) checkText(accumulatedTranscript);
     }
 
     function matchesOpeningPattern(segmentText) {
-      const clean = segmentText
-        .toLowerCase()
-        .replace(/[^a-z0-9'\s]/g, " ")
-        .replace(/\s+/g, " ")
-        .trim();
-
+      const clean = segmentText.toLowerCase().replace(/[^a-z0-9'\s]/g, " ").replace(/\s+/g, " ").trim();
       if (!clean) return false;
-
-      const outboundOpening =
-        /\b(?:my name is|name is|this is|i am|i'm)\s+(?:[a-z']+\s+){0,3}(?:with|from)\s+caliber(?:\s+col+is+ion)?\b/i.test(
-          clean
-        );
-
-      const inboundOpening =
-        /\bthank you (?:for|fo) calling\b(?:\s+[a-z']+){0,8}\s+\b(?:my name is|name is|this is|i am|i'm)\b/i.test(
-          clean
-        );
-
+      const outboundOpening = /\b(?:my name is|name is|this is|i am|i'm)\s+(?:[a-z']+\s+){0,3}(?:with|from)\s+caliber(?:\s+col+is+ion)?\b/i.test(clean);
+      const inboundOpening = /\bthank you (?:for|fo) calling\b(?:\s+[a-z']+){0,8}\s+\b(?:my name is|name is|this is|i am|i'm)\b/i.test(clean);
       return outboundOpening || inboundOpening;
     }
 
     function isNewCallOpening(segmentText) {
-      if (matchesOpeningPattern(segmentText)) return true;
-      if (prevFinalPiece) {
-        const combined = `${prevFinalPiece} ${segmentText}`;
-        if (matchesOpeningPattern(combined)) return true;
-      }
-      return false;
+      return matchesOpeningPattern(segmentText) || (prevFinalPiece && matchesOpeningPattern(`${prevFinalPiece} ${segmentText}`));
     }
 
     function shouldAutoResetForNewCall(segmentText) {
-      if (!AUTO_RESET_ENABLED) return false;
-      if (!isNewCallOpening(segmentText)) return false;
-
+      if (!AUTO_RESET_ENABLED || !isNewCallOpening(segmentText)) return false;
       const now = Date.now();
-      const elapsedSinceStart = now - lastFlowStartTime;
-      if (elapsedSinceStart < AUTO_RESET_COOLDOWN_MS) return false;
-
+      if (now - lastFlowStartTime < AUTO_RESET_COOLDOWN_MS) return false;
       const signature = segmentText.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().slice(0, 60);
-      if (signature === lastAutoResetSignature && now - lastAutoResetAt < AUTO_RESET_COOLDOWN_MS) {
-        return false;
-      }
-
-      return true;
+      return !(signature === lastAutoResetSignature && now - lastAutoResetAt < AUTO_RESET_COOLDOWN_MS);
     }
 
     function triggerAutoResetForNewCall(openingPiece) {
       const now = Date.now();
       lastAutoResetAt = now;
       lastAutoResetSignature = openingPiece.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().slice(0, 60);
-
       resetFlowState({ keepTranscript: false });
       prevFinalPiece = "";
       accumulatedTranscript = openingPiece.trim() + " ";
       finalTextEl.textContent = accumulatedTranscript;
       interimTextEl.textContent = "";
-
       setStatus("Escuchando (nueva llamada)", "listening");
       showAutoResetBanner("Nueva llamada detectada por apertura — checklist reiniciado.");
       checkText(accumulatedTranscript);
@@ -615,28 +499,18 @@
 
     function startNewCall({ force = false } = {}) {
       const inMidCall = completed.size >= 3 && completed.size < activeSteps.length - 1;
-
       if (!force && inMidCall && !pendingNewCallConfirm) {
         pendingNewCallConfirm = true;
         showAutoResetBanner("Llamada en curso: pulsa 'Nueva llamada' otra vez en 3s para limpiar.");
         clearTimeout(confirmTimer);
-        confirmTimer = setTimeout(() => {
-          pendingNewCallConfirm = false;
-        }, CONFIRM_WINDOW_MS);
+        confirmTimer = setTimeout(() => { pendingNewCallConfirm = false; }, CONFIRM_WINDOW_MS);
         return;
       }
-
       pendingNewCallConfirm = false;
       clearTimeout(confirmTimer);
       resetFlowState({ keepTranscript: false });
-
-      permissionBlocked = false;
-      restartAttempts = 0;
-      lastFlowStartTime = Date.now();
-
-      if (recognition && !isRecognizing) {
-        safeStart();
-      }
+      permissionBlocked = false; restartAttempts = 0; lastFlowStartTime = Date.now();
+      if (recognition && !isRecognizing) safeStart();
       showAutoResetBanner("Lista para la siguiente llamada.");
     }
 
@@ -647,18 +521,25 @@
     }
 
     function syncAppointmentOptions() {
+      const isTow = apptSelect.value === "tow_home" || apptSelect.value === "tow_yard";
       const isDropOffOnly = DROP_OFF_ONLY_CARRIERS.has(carrierSelect.value);
+      carrierSelect.disabled = isTow;
+
       if (isDropOffOnly) {
         if (estimateOption.parentElement === apptSelect) apptSelect.removeChild(estimateOption);
-        apptSelect.value = "dropoff";
+        if (apptSelect.value === "estimate") apptSelect.value = "dropoff";
       } else if (estimateOption.parentElement !== apptSelect) {
-        apptSelect.appendChild(estimateOption);
+        apptSelect.insertBefore(estimateOption, apptSelect.children[1] || null);
       }
     }
 
     function syncFlowFromSelectors() {
       syncAppointmentOptions();
-      const flowKey = `${dirSelect.value}_${carrierSelect.value}_${apptSelect.value}`;
+      const appt = apptSelect.value;
+      const flowKey = (appt === "tow_home" || appt === "tow_yard")
+        ? `${dirSelect.value}_${appt}`
+        : `${dirSelect.value}_${carrierSelect.value}_${appt}`;
+
       const flow = FLOWS[flowKey];
       if (!flow) return;
       currentFlowKey = flowKey;
@@ -681,54 +562,34 @@
         const prevWords = matchedByStep.get(s.id) || [];
         const threshold = getStepThreshold(s);
 
-        if (foundWords.length !== prevWords.length) {
-          matchedByStep.set(s.id, foundWords);
-          changed = true;
-        }
+        if (foundWords.length !== prevWords.length) { matchedByStep.set(s.id, foundWords); changed = true; }
 
         let isSatisfied = foundWords.length >= threshold;
         if (typeof s.checkCustom === "function") {
           const customResult = s.checkCustom(clean);
-          const prevCustom = matchedByStep.get(s.id + "__custom");
-          if (customResult.label !== prevCustom) {
+          if (customResult.label !== matchedByStep.get(s.id + "__custom")) {
             matchedByStep.set(s.id + "__custom", customResult.label);
             changed = true;
           }
           isSatisfied = customResult.passed;
         }
 
-        if (!completed.has(s.id) && isSatisfied) {
-          markStepCompleted(s.id);
-          changed = true;
-        }
+        if (!completed.has(s.id) && isSatisfied) { markStepCompleted(s.id); changed = true; }
       });
 
       if (changed) renderSteps();
     }
 
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-    let recognition = null;
-    let listening = false;
-    let isRecognizing = false;
-    let permissionBlocked = false;
-    let restartAttempts = 0;
+    let recognition = null, listening = false, isRecognizing = false, permissionBlocked = false, restartAttempts = 0;
     const MAX_RESTART_ATTEMPTS = 8;
     let restartTimer = null;
 
-    function clearRestartTimer() {
-      if (restartTimer) {
-        clearTimeout(restartTimer);
-        restartTimer = null;
-      }
-    }
-
+    function clearRestartTimer() { if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; } }
     function safeStart() {
       if (!recognition || isRecognizing || permissionBlocked) return;
       clearRestartTimer();
-      try {
-        listening = true;
-        recognition.start();
-      } catch (e) {}
+      try { listening = true; recognition.start(); } catch (e) {}
     }
 
     if (!SpeechRec) {
@@ -740,21 +601,14 @@
       recognition.continuous = true;
       recognition.interimResults = true;
 
-      recognition.onstart = () => {
-        isRecognizing = true;
-        restartAttempts = 0;
-        setStatus("Escuchando", "listening");
-      };
+      recognition.onstart = () => { isRecognizing = true; restartAttempts = 0; setStatus("Escuchando", "listening"); };
 
       recognition.onresult = (event) => {
         let interim = "";
         for (let i = event.resultIndex; i < event.results.length; i++) {
           const piece = event.results[i][0].transcript;
           if (event.results[i].isFinal) {
-            if (shouldAutoResetForNewCall(piece)) {
-              triggerAutoResetForNewCall(piece);
-              continue;
-            }
+            if (shouldAutoResetForNewCall(piece)) { triggerAutoResetForNewCall(piece); continue; }
             prevFinalPiece = piece;
             accumulatedTranscript += piece + " ";
           } else {
@@ -769,19 +623,12 @@
       recognition.onerror = (event) => {
         isRecognizing = false;
         if (event.error === "not-allowed" || event.error === "service-not-allowed") {
-          listening = false;
-          permissionBlocked = true;
-          clearRestartTimer();
+          listening = false; permissionBlocked = true; clearRestartTimer();
           setStatus("Permiso denegado o bloqueado (pulsa Iniciar escucha o usa F8)", "stopped");
-        } else if (event.error === "network") {
-          setStatus("Error de red en reconocimiento", "warning");
-        } else if (event.error !== "no-speech" && event.error !== "aborted") {
-          setStatus("Aviso: " + event.error, "warning");
-        } else if (listening) {
-          setStatus("Pausado (reiniciando...)", "warning");
-        } else {
-          setStatus("Detenido", "stopped");
-        }
+        } else if (event.error === "network") setStatus("Error de red en reconocimiento", "warning");
+        else if (event.error !== "no-speech" && event.error !== "aborted") setStatus("Aviso: " + event.error, "warning");
+        else if (listening) setStatus("Pausado (reiniciando...)", "warning");
+        else setStatus("Detenido", "stopped");
       };
 
       recognition.onend = () => {
@@ -795,9 +642,7 @@
           restartAttempts += 1;
           setStatus(`Pausado — reiniciando (${restartAttempts}/${MAX_RESTART_ATTEMPTS})...`, "warning");
           clearRestartTimer();
-          restartTimer = setTimeout(() => {
-            if (listening && !isRecognizing && !permissionBlocked) safeStart();
-          }, 400);
+          restartTimer = setTimeout(() => { if (listening && !isRecognizing && !permissionBlocked) safeStart(); }, 400);
         } else {
           listening = false;
           setStatus("Detenido — pulsa Iniciar escucha o F8", "stopped");
@@ -806,19 +651,12 @@
     }
 
     document.getElementById("newCallBtn").onclick = () => startNewCall({ force: false });
-
     document.getElementById("startBtn").onclick = () => {
       if (!recognition) return;
-      permissionBlocked = false;
-      restartAttempts = 0;
-      lastFlowStartTime = Date.now();
-      safeStart();
+      permissionBlocked = false; restartAttempts = 0; lastFlowStartTime = Date.now(); safeStart();
     };
-
     document.getElementById("stopBtn").onclick = () => {
-      listening = false;
-      clearRestartTimer();
-      interimTextEl.textContent = "";
+      listening = false; clearRestartTimer(); interimTextEl.textContent = "";
       if (recognition && isRecognizing) recognition.stop();
       setStatus("Detenido", "stopped");
     };
@@ -826,25 +664,13 @@
     document.addEventListener("keydown", (event) => {
       const tag = document.activeElement && document.activeElement.tagName;
       const isTypingField = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
-
-      if (event.code === "Space" && !isTypingField) {
-        event.preventDefault();
-        completeCurrentStep();
-      } else if (event.key === "F8") {
+      if (event.code === "Space" && !isTypingField) { event.preventDefault(); completeCurrentStep(); }
+      else if (event.key === "F8") {
         event.preventDefault();
         if (!recognition) return;
-        if (listening || isRecognizing) {
-          startNewCall({ force: false });
-        } else {
-          permissionBlocked = false;
-          restartAttempts = 0;
-          lastFlowStartTime = Date.now();
-          safeStart();
-        }
-      } else if (event.key === "F9") {
-        event.preventDefault();
-        startNewCall({ force: false });
-      }
+        if (listening || isRecognizing) startNewCall({ force: false });
+        else { permissionBlocked = false; restartAttempts = 0; lastFlowStartTime = Date.now(); safeStart(); }
+      } else if (event.key === "F9") { event.preventDefault(); startNewCall({ force: false }); }
     });
 
     syncAppointmentOptions();
