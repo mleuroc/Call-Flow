@@ -204,7 +204,7 @@
       { stepNum: 17, id: "glass", label: "Glass Referral", timingNote: "Al final de la llamada · No con Damages", hint: "Any glass chips or cracks separate from the collision?", keywords: ["any", "glass", "chips", "cracks", "separate", "from"] },
       { stepNum: 18, id: "assistance", label: "Further Assistance", hint: "Anything else I can help with? Thank for trusting/choosing Caliber.", keywords: ["anything", "else", "help", "trusting", "choosing"] },
 
-      // Pasos nuevos exclusivos de Tow (reutilizando 8=state, 13=payment, 14=contact, 16=why_caliber, 17=glass, 18=assistance)
+      // Pasos nuevos exclusivos de Tow
       { stepNum: 19, id: "tow_home_location", label: "Tow: Home", hint: "Is your vehicle in the driveway, garage or street?", keywords: ["driveway", "garage", "street", "home", "vehicle"] },
       { stepNum: 20, id: "tow_home_guidelines", label: "Tow: Home Guideline Questions", hint: "Neutral, tires intact, fluids leaking, steering locked, keys available.", keywords: ["neutral", "tires", "intact", "fluids", "leaking", "steering", "locked", "keys", "available"] },
       { stepNum: 21, id: "tow_yard_guidelines", label: "Tow: Vehicle at Yard/Storage Guideline Questions", hint: "Release, availability of keys, tow charges (conference call if needed).", keywords: ["release", "keys", "tow", "charges", "yard", "storage", "conference"] },
@@ -228,10 +228,10 @@
       const baseTowYard = [1, 3, 4, 5, 7, 9, 8, 21, 22, 13, 14, 16, 17, 18];
 
       return {
-        outbound_tow_home: { direction: "outbound", carrier: "tow", label: "Outbound Tow — Vehicle at Home", steps: buildOrderedSteps([1, 2, ...baseTowHome.slice(1)]) },
-        inbound_tow_home:  { direction: "inbound",  carrier: "tow", label: "Inbound Tow — Vehicle at Home",  steps: buildOrderedSteps(baseTowHome) },
-        outbound_tow_yard: { direction: "outbound", carrier: "tow", label: "Outbound Tow — Yard / Storage",   steps: buildOrderedSteps([1, 2, ...baseTowYard.slice(1)]) },
-        inbound_tow_yard:  { direction: "inbound",  carrier: "tow", label: "Inbound Tow — Yard / Storage",    steps: buildOrderedSteps(baseTowYard) }
+        outbound_tow_home: { direction: "outbound", carrier: "progressive", label: "Outbound Progressive Tow — Vehicle at Home", steps: buildOrderedSteps([1, 2, ...baseTowHome.slice(1)]) },
+        inbound_tow_home:  { direction: "inbound",  carrier: "progressive", label: "Inbound Progressive Tow — Vehicle at Home",  steps: buildOrderedSteps(baseTowHome) },
+        outbound_tow_yard: { direction: "outbound", carrier: "progressive", label: "Outbound Progressive Tow — Yard / Storage",   steps: buildOrderedSteps([1, 2, ...baseTowYard.slice(1)]) },
+        inbound_tow_yard:  { direction: "inbound",  carrier: "progressive", label: "Inbound Progressive Tow — Yard / Storage",    steps: buildOrderedSteps(baseTowYard) }
       };
     }
 
@@ -278,6 +278,8 @@
     const carrierSelect = document.getElementById("carrierSelect");
     const apptSelect = document.getElementById("apptSelect");
     const estimateOption = apptSelect.querySelector('option[value="estimate"]');
+    const towHomeOption = apptSelect.querySelector('option[value="tow_home"]');
+    const towYardOption = apptSelect.querySelector('option[value="tow_yard"]');
 
     let currentFlowKey = "outbound_progressive_dropoff";
     let activeSteps = FLOWS[currentFlowKey].steps;
@@ -520,28 +522,50 @@
       directionBadge.className = "dir-badge " + (isInbound ? "inbound" : "outbound");
     }
 
-    function syncAppointmentOptions() {
-      const isTow = apptSelect.value === "tow_home" || apptSelect.value === "tow_yard";
-      const isDropOffOnly = DROP_OFF_ONLY_CARRIERS.has(carrierSelect.value);
-      carrierSelect.disabled = isTow;
+    function toggleOptionInSelect(selectEl, optionEl, show, beforeEl = null) {
+      if (!optionEl) return;
+      if (show) {
+        if (optionEl.parentElement !== selectEl) {
+          selectEl.insertBefore(optionEl, beforeEl);
+        }
+      } else if (optionEl.parentElement === selectEl) {
+        selectEl.removeChild(optionEl);
+      }
+    }
 
-      if (isDropOffOnly) {
-        if (estimateOption.parentElement === apptSelect) apptSelect.removeChild(estimateOption);
-        if (apptSelect.value === "estimate") apptSelect.value = "dropoff";
-      } else if (estimateOption.parentElement !== apptSelect) {
-        apptSelect.insertBefore(estimateOption, apptSelect.children[1] || null);
+    function syncAppointmentOptions() {
+      const carrier = carrierSelect.value;
+      const isProgressive = carrier === "progressive";
+      const isDropOffOnly = DROP_OFF_ONLY_CARRIERS.has(carrier);
+
+      carrierSelect.disabled = false;
+
+      toggleOptionInSelect(apptSelect, estimateOption, !isDropOffOnly, towHomeOption || null);
+      toggleOptionInSelect(apptSelect, towHomeOption, isProgressive, towYardOption || null);
+      toggleOptionInSelect(apptSelect, towYardOption, isProgressive, null);
+
+      const validValues = Array.from(apptSelect.options).map((o) => o.value);
+      if (!validValues.includes(apptSelect.value)) {
+        apptSelect.value = validValues.includes("dropoff") ? "dropoff" : validValues[0];
       }
     }
 
     function syncFlowFromSelectors() {
       syncAppointmentOptions();
+      const dir = dirSelect.value;
+      const carrier = carrierSelect.value;
       const appt = apptSelect.value;
-      const flowKey = (appt === "tow_home" || appt === "tow_yard")
-        ? `${dirSelect.value}_${appt}`
-        : `${dirSelect.value}_${carrierSelect.value}_${appt}`;
 
+      const isTow = appt === "tow_home" || appt === "tow_yard";
+      const candidateKey = isTow && carrier === "progressive"
+        ? `${dir}_${appt}`
+        : `${dir}_${carrier}_${appt}`;
+
+      const fallbackKey = `${dir}_${carrier}_dropoff`;
+      const flowKey = FLOWS[candidateKey] ? candidateKey : fallbackKey;
       const flow = FLOWS[flowKey];
       if (!flow) return;
+
       currentFlowKey = flowKey;
       activeSteps = flow.steps;
       updateDirectionBadge(flow.direction);
