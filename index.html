@@ -127,8 +127,6 @@
       <select id="apptSelect" class="flow-select">
         <option value="dropoff">Drop Off</option>
         <option value="estimate">Estimate</option>
-        <option value="tow_home">Tow — Vehicle at Home</option>
-        <option value="tow_yard">Tow — Yard / Storage</option>
       </select>
     </div>
   </div>
@@ -278,8 +276,11 @@
     const carrierSelect = document.getElementById("carrierSelect");
     const apptSelect = document.getElementById("apptSelect");
     const estimateOption = apptSelect.querySelector('option[value="estimate"]');
-    const towHomeOption = apptSelect.querySelector('option[value="tow_home"]');
-    const towYardOption = apptSelect.querySelector('option[value="tow_yard"]');
+
+    const TOW_OPTIONS = [
+      { value: "tow_home", text: "Tow — Vehicle at Home" },
+      { value: "tow_yard", text: "Tow — Yard / Storage" }
+    ];
 
     let currentFlowKey = "outbound_progressive_dropoff";
     let activeSteps = FLOWS[currentFlowKey].steps;
@@ -522,27 +523,34 @@
       directionBadge.className = "dir-badge " + (isInbound ? "inbound" : "outbound");
     }
 
-    function toggleOptionInSelect(selectEl, optionEl, show, beforeEl = null) {
-      if (!optionEl) return;
-      if (show) {
-        if (optionEl.parentElement !== selectEl) {
-          selectEl.insertBefore(optionEl, beforeEl);
-        }
-      } else if (optionEl.parentElement === selectEl) {
-        selectEl.removeChild(optionEl);
-      }
-    }
-
     function syncAppointmentOptions() {
       const carrier = carrierSelect.value;
       const isProgressive = carrier === "progressive";
       const isDropOffOnly = DROP_OFF_ONLY_CARRIERS.has(carrier);
 
-      carrierSelect.disabled = false;
+      // Estimate solo cuando NO es drop-off-only (ej. General)
+      if (isDropOffOnly) {
+        if (estimateOption && estimateOption.parentElement === apptSelect) {
+          apptSelect.removeChild(estimateOption);
+        }
+      } else if (estimateOption && estimateOption.parentElement !== apptSelect) {
+        apptSelect.appendChild(estimateOption);
+      }
 
-      toggleOptionInSelect(apptSelect, estimateOption, !isDropOffOnly, towHomeOption || null);
-      toggleOptionInSelect(apptSelect, towHomeOption, isProgressive, towYardOption || null);
-      toggleOptionInSelect(apptSelect, towYardOption, isProgressive, null);
+      // Eliminar siempre opciones Tow existentes antes de re-agregar solo en Progressive
+      TOW_OPTIONS.forEach(({ value }) => {
+        const existing = apptSelect.querySelector(`option[value="${value}"]`);
+        if (existing) existing.remove();
+      });
+
+      if (isProgressive) {
+        TOW_OPTIONS.forEach(({ value, text }) => {
+          const opt = document.createElement("option");
+          opt.value = value;
+          opt.textContent = text;
+          apptSelect.appendChild(opt);
+        });
+      }
 
       const validValues = Array.from(apptSelect.options).map((o) => o.value);
       if (!validValues.includes(apptSelect.value)) {
@@ -697,8 +705,7 @@
       } else if (event.key === "F9") { event.preventDefault(); startNewCall({ force: false }); }
     });
 
-    syncAppointmentOptions();
-    renderSteps();
+    syncFlowFromSelectors();
 
     window.addEventListener("load", () => {
       lastFlowStartTime = Date.now();
