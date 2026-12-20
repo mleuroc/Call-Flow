@@ -134,7 +134,7 @@
   <div class="controls">
     <button id="newCallBtn" type="button">Nueva llamada (F9)</button>
     <button id="startBtn" type="button">Iniciar escucha (F8)</button>
-    <button id="stopBtn" type="button">Detener </button>
+    <button id="stopBtn" type="button">Detener</button>
     <span id="statusBadge" class="status-stopped">Estado: Inactivo</span>
     <span id="doneCounter">Completados: 0 / 18</span>
   </div>
@@ -188,22 +188,18 @@
       },
       { stepNum: 4, id: "empathy", label: "Empathy", hint: "Is everyone okay after the accident/incident?", keywords: ["everyone", "okay", "after", "accident", "incident", "hope", "alright", "everything"] },
       { stepNum: 5, id: "safety", label: "Vehicle Safety", hint: "Is the vehicle safe to drive? Confirm tow if marked non-drive.", keywords: ["vehicle", "safe", "drive", "confirm", "tow", "non-drive", "is"] },
-      { stepNum: 6, id: "taillights", label: "Taillights Working", important: true, mandatoryWhenPresent: true, hint: "Are your taillights not working due to your loss?<span class=\"sub-rule\">Obligatorio en los flujos donde aplica (0% si se omite).</span>", keywords: ["taillights", "tail", "lights", "not", "working", "due", "loss", "are", "your", "properly"] },
+      { stepNum: 6, id: "taillights", label: "Taillights Working", important: true, mandatoryWhenPresent: true, hint: `Are your taillights not working due to your loss?<span class="sub-rule">Obligatorio en los flujos donde aplica (0% si se omite).</span>`, keywords: ["taillights", "tail", "lights", "not", "working", "due", "loss", "are", "your", "properly"] },
       { stepNum: 7, id: "damages", label: "Confirm All Damages", hint: "Where is the damage to the vehicle that you can see? Ask probing questions.", keywords: ["where", "damage", "vehicle", "can", "see", "probing", "questions", "repair"] },
       { stepNum: 8, id: "state", label: "Verify State", hint: "Verify which state repairs are being handled in.", keywords: ["you", "state", "of", "located"] },
       { stepNum: 9, id: "rental", label: "Rental", hint: "Confirm if the customer will need a rental vehicle.", keywords: ["rental", "vehicle", "is", "you"] },
       { stepNum: 10, id: "scheduling", label: "Center Scheduling", hint: "Confirm appointment type, check shop calendar availability, and schedule.", keywords: ["a.m.", "p.m.", "confirm", "appointment", "type", "check", "shop", "calendar", "availability", "schedule", "available", "rescheduling", "time", "day"] },
-      { stepNum: 11, id: "dropoff", label: "Scheduled Drop Off or Estimate", hint: "I have scheduled you for a Drop off or Estimate on (day/time), with (Service Advisor Name) at Caliber (Center name and give address). 
-", keywords: ["schedule", "scheduled", "drop", "off", "estimate", "advisor", "center", "address"] },
+      { stepNum: 11, id: "dropoff", label: "Scheduled Drop Off or Estimate", hint: `I have scheduled you for a Drop off or Estimate on (day/time), with (Service Advisor Name) at Caliber (Center name and give address).`, keywords: ["schedule", "scheduled", "drop", "off", "estimate", "advisor", "center", "address"] },
       { stepNum: 12, id: "adas", label: "Appointment: ADAS", hint: "Calibration: Remind customer to bring in their vehicle with a full tank of gas and remove all personal belongings, including the trunk. For Electric Vehicles – Bring in their charging cord, key.", keywords: ["full", "tank", "gas", "remove", "personal", "belongings", "trunk", "charging", "cord", "key", "calibration", "electric"] },
-      { stepNum: 13, id: "payment", label: "Payment Options", hint: "If needed, we have a few easy ways to take care of your payment — debit or check is the simplest, credit card works too, and if you’d like more time, we offer financing with Affirm or Klarna so you can spread it out. You can apply for financing at the center if you would like.”
-", keywords: ["payments", "debit", "check", "credit", "card", "financing", "affirm", "klarna"] },
+      { stepNum: 13, id: "payment", label: "Payment Options", hint: `If needed, we have a few easy ways to take care of your payment — debit or check is the simplest, credit card works too, and if you’d like more time, we offer financing with Affirm or Klarna so you can spread it out. You can apply for financing at the center if you would like.`, keywords: ["payments", "debit", "check", "credit", "card", "financing", "affirm", "klarna"] },
       { stepNum: 14, id: "contact", label: "Confirm Email and Cell Number", hint: "Confirm email address and cell number of the customer.", keywords: ["email", "address", "cell", "number", "phone"] },
-      { stepNum: 15, id: "email_exp", label: "Email Expectations", hint: "“You will be receiving an email with the subject, “Complete Before Your Appointment” that contains: A work authorization, your appointment details, the center address, and a link for directions”.
-", keywords: ["work", "authorization", "details", "directions", "links"] },
+      { stepNum: 15, id: "email_exp", label: "Email Expectations", hint: `“You will be receiving an email with the subject, “Complete Before Your Appointment” that contains: A work authorization, your appointment details, the center address, and a link for directions”.`, keywords: ["work", "authorization", "details", "directions", "links"] },
       { stepNum: 16, id: "why_caliber", label: "Why Caliber", hint: "Required phrase: Limited Lifetime Warranty.", keywords: ["required", "phrase", "limited", "lifetime", "warranty", "caliber", "use"] },
-      { stepNum: 17, id: "glass", label: "Glass Referral", timingNote: "Al final de la llamada · No con Damages", hint: "Do you have any glass chips or cracks which are separate from the collision, that we could help you take care of while we have your vehicle?
-", keywords: ["any", "glass", "chips", "cracks", "separate", "from"] },
+      { stepNum: 17, id: "glass", label: "Glass Referral", timingNote: "Al final de la llamada · No con Damages", hint: `Do you have any glass chips or cracks which are separate from the collision, that we could help you take care of while we have your vehicle?`, keywords: ["any", "glass", "chips", "cracks", "separate", "from"] },
       { stepNum: 18, id: "assistance", label: "Further Assistance", hint: "Anything else I can help with? Thank for trusting/choosing Caliber.", keywords: ["anything", "else", "help", "trusting", "choosing"] },
 
       // Pasos nuevos exclusivos de Tow
