@@ -222,8 +222,8 @@
     }
 
     function buildTowFlows() {
-      const baseTowHome = [1, 3, 4, 5, 7, 9, 8, 19, 20, 22, 13, 14, 16, 17, 18];
-      const baseTowYard = [1, 3, 4, 5, 7, 9, 8, 21, 22, 13, 14, 16, 17, 18];
+      const baseTowHome = [1, 3, 4, 5, 6, 7, 9, 8, 19, 20, 22, 13, 14, 16, 17, 18];
+      const baseTowYard = [1, 3, 4, 5, 6, 7, 9, 8, 21, 22, 13, 14, 16, 17, 18];
 
       return {
         outbound_progressive_tow_home: { direction: "outbound", carrier: "progressive", label: "Outbound Progressive Tow — Vehicle at Home", steps: buildOrderedSteps([1, 2, ...baseTowHome.slice(1)]) },
